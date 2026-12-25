@@ -1,0 +1,72 @@
+{
+  "region": "FR",
+  "language": "fr-FR",
+  "offer_types": ["flatrate"],
+  "tag_prefix": "",
+  "tag_template": "{name} {region}",
+  "include_libraries": [],
+  "exclude_libraries": [],
+  "attribution": "Données de disponibilité streaming fournies par JustWatch via l'API TMDB (https://www.themoviedb.org/).",
+  "platforms": [
+    {
+      "key": "netflix",
+      "name": "Netflix",
+      "tag": "Netflix FR",
+      "provider_id": 8,
+      "extra_provider_ids": [],
+      "match_keywords": ["netflix"],
+      "enabled": true,
+      "notes": "Variante avec pub connue : provider_id 1796 (Netflix Standard with Ads). Non incluse par défaut."
+    },
+    {
+      "key": "prime_video",
+      "name": "Prime Video",
+      "tag": "Prime Video FR",
+      "provider_id": 119,
+      "extra_provider_ids": [],
+      "match_keywords": ["prime", "amazon"],
+      "enabled": true,
+      "notes": "Nom TMDB : Amazon Prime Video. Les chaînes payantes * Amazon Channel ne sont pas incluses."
+    },
+    {
+      "key": "disney_plus",
+      "name": "Disney+",
+      "tag": "Disney+ FR",
+      "provider_id": 337,
+      "extra_provider_ids": [],
+      "match_keywords": ["disney"],
+      "enabled": true,
+      "notes": "Nom TMDB : Disney Plus."
+    },
+    {
+      "key": "max",
+      "name": "Max",
+      "tag": "Max FR",
+      "provider_id": 1899,
+      "extra_provider_ids": [],
+      "match_keywords": ["max", "hbo"],
+      "enabled": true,
+      "notes": "Nom TMDB susceptible d'apparaître sous « HBO Max ». Variante chaîne Amazon (1825) non incluse par défaut."
+    },
+    {
+      "key": "canal_plus",
+      "name": "Canal+",
+      "tag": "Canal+ FR",
+      "provider_id": 381,
+      "extra_provider_ids": [],
+      "match_keywords": ["canal"],
+      "enabled": true,
+      "notes": "Variante distincte : Canal+ Séries (345) non incluse par défaut."
+    },
+    {
+      "key": "apple_tv_plus",
+      "name": "Apple TV+",
+      "tag": "Apple TV+ FR",
+      "provider_id": 350,
+      "extra_provider_ids": [],
+      "match_keywords": ["apple tv", "apple+"],
+      "enabled": true,
+      "notes": "Nom TMDB susceptible d'apparaître sous « Apple TV ». Ne pas confondre avec 2 (Apple TV store achat/location, hors flatrate)."
+    }
+  ]
+}

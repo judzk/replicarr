@@ -1,0 +1,21 @@
+{
+  "region": "US",
+  "language": "en-US",
+  "offer_types": ["flatrate"],
+  "tag_prefix": "streaming:",
+  "tag_template": "{name} ({region})",
+  "include_libraries": [],
+  "exclude_libraries": [],
+  "attribution": "Streaming availability data provided by JustWatch via the TMDB API (https://www.themoviedb.org/).",
+  "platforms": [
+    {
+      "key": "example_service",
+      "name": "Example Service",
+      "provider_id": 8,
+      "extra_provider_ids": [],
+      "match_keywords": ["netflix"],
+      "enabled": true,
+      "notes": "Remplacez par les ID retournés par : python3 -m streaming_tagger list-providers --region VOTRE_PAYS"
+    }
+  ]
+}

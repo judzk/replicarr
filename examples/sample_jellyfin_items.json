@@ -1,0 +1,50 @@
+{
+  "TotalRecordCount": 5,
+  "Items": [
+    {
+      "Id": "demo-movie-1",
+      "Name": "Film Démo Netflix",
+      "Type": "Movie",
+      "ProviderIds": { "Tmdb": "101" },
+      "Tags": ["Favori", "Soirée"],
+      "LockData": false,
+      "LockedFields": []
+    },
+    {
+      "Id": "demo-series-1",
+      "Name": "Série Démo Multi-Plateformes",
+      "Type": "Series",
+      "ProviderIds": { "Tmdb": "202" },
+      "Tags": ["Disney+ FR", "À finir"],
+      "LockData": false,
+      "LockedFields": []
+    },
+    {
+      "Id": "demo-movie-2",
+      "Name": "Film Démo Verrouillé",
+      "Type": "Movie",
+      "ProviderIds": { "Tmdb": "303" },
+      "Tags": ["Classique"],
+      "LockData": false,
+      "LockedFields": ["Tags"]
+    },
+    {
+      "Id": "demo-movie-3",
+      "Name": "Film Démo Sans TMDB",
+      "Type": "Movie",
+      "ProviderIds": {},
+      "Tags": [],
+      "LockData": false,
+      "LockedFields": []
+    },
+    {
+      "Id": "demo-movie-4",
+      "Name": "Film Démo Tag Préexistant Non Vérifié",
+      "Type": "Movie",
+      "ProviderIds": { "Tmdb": "4040" },
+      "Tags": ["Netflix FR"],
+      "LockData": false,
+      "LockedFields": []
+    }
+  ]
+}

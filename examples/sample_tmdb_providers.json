@@ -1,0 +1,53 @@
+{
+  "movie": {
+    "101": {
+      "id": 101,
+      "results": {
+        "FR": {
+          "link": "https://www.themoviedb.org/movie/101/watch?locale=FR",
+          "flatrate": [
+            { "provider_id": 8, "provider_name": "Netflix" }
+          ],
+          "rent": [
+            { "provider_id": 2, "provider_name": "Apple TV" }
+          ]
+        }
+      }
+    },
+    "303": {
+      "id": 303,
+      "results": {
+        "FR": {
+          "flatrate": [
+            { "provider_id": 119, "provider_name": "Amazon Prime Video" }
+          ]
+        }
+      }
+    },
+    "4040": {
+      "id": 4040,
+      "results": {
+        "FR": {
+          "rent": [
+            { "provider_id": 3, "provider_name": "Google Play Movies" }
+          ]
+        }
+      }
+    }
+  },
+  "tv": {
+    "202": {
+      "id": 202,
+      "results": {
+        "FR": {
+          "link": "https://www.themoviedb.org/tv/202/watch?locale=FR",
+          "flatrate": [
+            { "provider_id": 337, "provider_name": "Disney Plus" },
+            { "provider_id": 1899, "provider_name": "HBO Max" },
+            { "provider_id": 381, "provider_name": "Canal+" }
+          ]
+        }
+      }
+    }
+  }
+}
