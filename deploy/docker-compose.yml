@@ -1,26 +1,28 @@
-# Exemple Docker Compose — NON ACTIVÉ automatiquement.
-# Lancer manuellement en simulation :
-#   docker compose -f deploy/docker-compose.yml run --rm streaming-tagger sync
+# Déploiement Docker Compose pour Replicarr (interface web + planificateur interne désactivé par défaut).
+# Démarrage manuel :
+#   docker compose -f deploy/docker-compose.yml up -d
 #
-# Pour une planification (cron ou systemd timer), voir :
-#   deploy/streaming-tagger.cron.example
-#   deploy/streaming-tagger.timer
+# Recommandation sécurité : définissez REPLICARR_WEB_PASSWORD dans .env si vous exposez hors localhost.
 
 services:
-  streaming-tagger:
+  replicarr:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    image: jellyfin-streaming-tagger:local
-    restart: "no"
+    image: replicarr:local
+    container_name: replicarr
+    restart: unless-stopped
+    ports:
+      - "${REPLICARR_BIND_IP:-127.0.0.1}:${REPLICARR_PORT:-8787}:8787"
     env_file:
       - ../.env
     environment:
       - TZ=${TZ:-UTC}
-      - STREAMING_CONFIG=${STREAMING_CONFIG:-/app/config/platforms.json}
-      - STREAMING_DATA_DIR=/app/data
-      - STREAMING_LOG_FILE=/app/data/streaming-tagger.log
+      - REPLICARR_HOST=0.0.0.0
+      - REPLICARR_PORT=8787
+      - REPLICARR_CONFIG=/app/config/platforms.json
+      - REPLICARR_DATA_DIR=/app/data
+      - REPLICARR_LOG_FILE=/app/data/replicarr.log
     volumes:
-      - ${CONFIG_FILE:-../config/platforms.json}:/app/config/platforms.json:ro
+      - ${CONFIG_DIR:-../config}:/app/config
       - ${DATA_DIR:-../data}:/app/data
-    command: ["sync"]

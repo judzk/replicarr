@@ -6,25 +6,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from streaming_tagger import JUSTWATCH_ATTRIBUTION
-from streaming_tagger.config import PlatformsConfig
-from streaming_tagger.jellyfin import (
+from replicarr import JUSTWATCH_ATTRIBUTION
+from replicarr.config import PlatformsConfig
+from replicarr.jellyfin import (
     JellyfinClient,
     JellyfinError,
     apply_tags_to_dto,
     load_item_backup,
     save_item_backup,
 )
-from streaming_tagger.state import StateStore
-from streaming_tagger.tmdb import TmdbClient, TmdbError
+from replicarr.state import StateStore
+from replicarr.tmdb import TmdbClient, TmdbError
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class TagPlan:
-    """Plan de mise à jour des tags pour un seul item Jellyfin."""
-
     current_tags: tuple[str, ...]
     new_tags: tuple[str, ...]
     to_add: tuple[str, ...]
@@ -75,9 +73,29 @@ class SyncReport:
     tmdb_cache_hits: int = 0
     actions: list[SyncAction] = field(default_factory=list)
 
+    def to_summary_dict(self) -> dict[str, Any]:
+        return {
+            "run_id": self.run_id,
+            "region": self.region,
+            "dry_run": self.dry_run,
+            "offer_types": list(self.offer_types),
+            "total_scanned": self.total_scanned,
+            "unchanged": self.unchanged,
+            "updated": self.updated,
+            "would_update": self.would_update,
+            "skipped_no_tmdb": self.skipped_no_tmdb,
+            "skipped_locked": self.skipped_locked,
+            "skipped_type": self.skipped_type,
+            "errors": self.errors,
+            "preexisting_matched_total": self.preexisting_matched_total,
+            "preexisting_unverified_total": self.preexisting_unverified_total,
+            "tmdb_api_calls": self.tmdb_api_calls,
+            "tmdb_cache_hits": self.tmdb_cache_hits,
+            "attribution": self.attribution,
+        }
+
 
 def extract_tmdb_id(item: dict[str, Any]) -> str | None:
-    """Extrait ProviderIds.Tmdb de façon insensible à la casse."""
     provider_ids = item.get("ProviderIds")
     if not isinstance(provider_ids, dict):
         return None
@@ -98,7 +116,6 @@ def map_jellyfin_type_to_tmdb(item_type: str | None) -> str | None:
 
 
 def get_tags_lock_reason(item: dict[str, Any]) -> str | None:
-    """Retourne la raison si le verrouillage Jellyfin protège les tags de l'item."""
     if item.get("LockData") is True:
         return "LockData=True"
     locked_fields = item.get("LockedFields")
@@ -110,13 +127,12 @@ def get_tags_lock_reason(item: dict[str, Any]) -> str | None:
 
 
 def compute_desired_tags(
-    flatrate_provider_ids: frozenset[int],
+    provider_ids: frozenset[int],
     config: PlatformsConfig,
 ) -> dict[str, int]:
-    """Associe chaque tag géré souhaité à un provider_id TMDB détecté."""
     desired: dict[str, int] = {}
     for platform in config.enabled_platforms:
-        matching_ids = sorted(flatrate_provider_ids & platform.all_provider_ids)
+        matching_ids = sorted(provider_ids & platform.all_provider_ids)
         if matching_ids:
             desired[platform.tag] = matching_ids[0]
     return desired
@@ -128,11 +144,6 @@ def compute_tag_plan(
     owned_tags: set[str],
     managed_tags: frozenset[str],
 ) -> TagPlan:
-    """Calcule de façon pure et idempotente les tags à ajouter, retirer ou signaler.
-
-    Règle stricte de propriété : comme les tags n'ont pas de préfixe dédié, le script
-    ne retire un tag que s'il l'a lui-même posé (présent dans owned_tags).
-    """
     raw_current = [t for t in (current_tags or []) if isinstance(t, str) and t.strip()]
     current_set = set(raw_current)
 
@@ -183,7 +194,6 @@ def _resolve_target_library_ids(
     include_libraries: tuple[str, ...],
     exclude_libraries: tuple[str, ...],
 ) -> list[str] | None:
-    """Résout les ParentId Jellyfin selon include_libraries / exclude_libraries."""
     if not include_libraries and not exclude_libraries:
         return None
     libraries = jellyfin.get_libraries()
@@ -205,9 +215,7 @@ def _resolve_target_library_ids(
                 selected.append(found)
         if missing:
             available = [lib["name"] for lib in libraries]
-            raise JellyfinError(
-                f"Bibliothèque(s) introuvable(s) : {missing}. Disponibles : {available}"
-            )
+            raise JellyfinError(f"Bibliothèque(s) introuvable(s) : {missing}. Disponibles : {available}")
     else:
         selected = list(libraries)
 
@@ -270,8 +278,9 @@ def run_sync(
     item_id: str | None = None,
     item_types: tuple[str, ...] = ("Movie", "Series"),
     use_cache: bool = True,
+    trigger: str = "cli",
+    record_history: bool = True,
 ) -> SyncReport:
-    """Exécute la synchronisation des tags (simulation par défaut si apply=False)."""
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     report = SyncReport(
         run_id=run_id,
@@ -333,21 +342,20 @@ def run_sync(
         if plan.preexisting_matched:
             report.preexisting_matched_total += len(plan.preexisting_matched)
             logger.info(
-                "Tag(s) préexistant(s) concordant(s) non géré(s) par le script (conservés) sur %s : %s",
+                "Tag(s) préexistant(s) concordant(s) non géré(s) par Replicarr (conservés) sur %s : %s",
                 cur_name,
                 ", ".join(plan.preexisting_matched),
             )
         if plan.preexisting_unverified:
             report.preexisting_unverified_total += len(plan.preexisting_unverified)
             logger.warning(
-                "Tag(s) préexistant(s) NON retiré(s) sur %s (absents de TMDB %s %s mais non posés par ce script) : %s",
+                "Tag(s) préexistant(s) NON retiré(s) sur %s (absents de TMDB %s %s mais non posés par Replicarr) : %s",
                 cur_name,
                 config.region,
                 "+".join(config.offer_types),
                 ", ".join(plan.preexisting_unverified),
             )
 
-        # Nettoyage de l'état local si un tag que le script avait posé n'est déjà plus dans Jellyfin
         if apply and plan.stale_owned_to_prune:
             for stale in plan.stale_owned_to_prune:
                 store.remove_applied_tag(cur_id, stale)
@@ -389,13 +397,7 @@ def run_sync(
 
         if not apply:
             report.would_update += 1
-            logger.info(
-                "[SIMULATION] %s (%s) : +%s -%s",
-                cur_name,
-                cur_type,
-                list(plan.to_add),
-                list(plan.to_remove),
-            )
+            logger.info("[SIMULATION] %s (%s) : +%s -%s", cur_name, cur_type, list(plan.to_add), list(plan.to_remove))
             report.actions.append(
                 SyncAction(
                     cur_id,
@@ -411,7 +413,6 @@ def run_sync(
             )
             continue
 
-        # Application réelle : GET complet -> re-vérif verrou -> backup -> POST DTO complet
         try:
             full_dto = jellyfin.get_item_full(cur_id)
             full_lock_reason = get_tags_lock_reason(full_dto)
@@ -432,13 +433,10 @@ def run_sync(
                 )
                 continue
 
-            # Recalcul sur l'objet complet le plus frais
             fresh_plan = compute_tag_plan(full_dto.get("Tags"), desired, owned, managed_tags)
             if not fresh_plan.needs_jellyfin_update:
                 report.unchanged += 1
-                report.actions.append(
-                    SyncAction(cur_id, cur_name, cur_type, tmdb_id, "unchanged")
-                )
+                report.actions.append(SyncAction(cur_id, cur_name, cur_type, tmdb_id, "unchanged"))
                 continue
 
             backup_file = save_item_backup(backups_dir, run_id, full_dto)
@@ -480,6 +478,14 @@ def run_sync(
 
     report.tmdb_api_calls = tmdb.api_calls
     report.tmdb_cache_hits = tmdb.cache_hits
+    if record_history:
+        store.record_run(
+            run_id,
+            trigger=trigger,
+            dry_run=report.dry_run,
+            region=report.region,
+            summary=report.to_summary_dict(),
+        )
     return report
 
 
@@ -491,7 +497,6 @@ def run_restore(
     managed_tags: frozenset[str],
     apply: bool = False,
 ) -> dict[str, Any]:
-    """Restaure uniquement le champ Tags d'un item à partir d'une sauvegarde JSON."""
     saved_dto = load_item_backup(backup_path)
     item_id = str(saved_dto.get("Id", "")).strip()
     if not item_id:
@@ -514,7 +519,6 @@ def run_restore(
     if apply:
         updated_dto = apply_tags_to_dto(current_dto, saved_tags)
         jellyfin.update_item(item_id, updated_dto)
-        # Synchronise l'état de propriété : retire du registre les tags gérés absents de la sauvegarde
         saved_set = set(saved_tags)
         for tag in store.get_owned_tags(item_id):
             if tag in managed_tags and tag not in saved_set:

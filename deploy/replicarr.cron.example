@@ -1,0 +1,8 @@
+# EXEMPLE DE CRON EXTERNE — DÉSACTIVÉ par défaut (vous pouvez aussi utiliser le planificateur intégré dans l'UI web).
+# Remplacez /opt/replicarr par votre répertoire d'installation.
+#
+# Option 1 : quotidien à 4h00 (mode --apply après validation en simulation)
+# 0 4 * * * cd /opt/replicarr && /usr/bin/python3 -m replicarr sync --apply --notify >> /opt/replicarr/data/cron.log 2>&1
+#
+# Option 2 : hebdomadaire le dimanche à 4h00 + scan doublons Radarr/Sonarr
+# 0 4 * * 0 cd /opt/replicarr && /usr/bin/python3 -m replicarr sync --apply --notify && /usr/bin/python3 -m replicarr duplicates --notify >> /opt/replicarr/data/cron.log 2>&1

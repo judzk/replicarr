@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 
 @dataclass(frozen=True)
@@ -32,11 +33,9 @@ class CachedAvailability:
 
     @property
     def provider_ids(self) -> frozenset[int]:
-        """IDs des fournisseurs flatrate (compatibilité)."""
         return self.provider_ids_for(("flatrate",))
 
     def provider_ids_for(self, offer_types: Sequence[str]) -> frozenset[int]:
-        """IDs des fournisseurs pour les types d'offres demandés (flatrate, ads, free, rent, buy)."""
         ids: set[int] = set()
         source = self.offers if self.offers else {"flatrate": self.flatrate}
         for offer in offer_types:
@@ -46,18 +45,19 @@ class CachedAvailability:
 
 
 class StateStore:
-    """Stockage SQLite local : cache TMDB + registre des tags posés par le script."""
+    """Stockage SQLite local (thread-safe) : cache TMDB, propriété des tags, historique et doublons."""
 
     def __init__(self, db_path: Path | str) -> None:
         self.db_path = Path(db_path)
         if str(self.db_path) != ":memory:":
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.db_path))
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 
     def _init_schema(self) -> None:
-        with self._conn:
+        with self._lock, self._conn:
             self._conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS applied_tags (
@@ -91,8 +91,31 @@ class StateStore:
             if "offers_json" not in cols:
                 self._conn.execute("ALTER TABLE tmdb_cache ADD COLUMN offers_json TEXT")
 
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS runs_history (
+                    run_id TEXT PRIMARY KEY,
+                    started_at TEXT NOT NULL,
+                    trigger TEXT NOT NULL,
+                    dry_run INTEGER NOT NULL,
+                    region TEXT NOT NULL,
+                    summary_json TEXT NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS snapshots (
+                    name TEXT PRIMARY KEY,
+                    updated_at TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
+                )
+                """
+            )
+
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
     def __enter__(self) -> StateStore:
         return self
@@ -103,10 +126,11 @@ class StateStore:
     # --- Propriété des tags posés par le script ---
 
     def get_owned_tags(self, item_id: str) -> set[str]:
-        rows = self._conn.execute(
-            "SELECT tag FROM applied_tags WHERE item_id = ?",
-            (item_id,),
-        ).fetchall()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT tag FROM applied_tags WHERE item_id = ?",
+                (item_id,),
+            ).fetchall()
         return {str(row["tag"]) for row in rows}
 
     def record_applied_tag(
@@ -117,7 +141,7 @@ class StateStore:
         applied_at: str | None = None,
     ) -> None:
         ts = applied_at or datetime.now(timezone.utc).isoformat()
-        with self._conn:
+        with self._lock, self._conn:
             self._conn.execute(
                 """
                 INSERT INTO applied_tags (item_id, tag, provider_id, applied_at)
@@ -130,7 +154,7 @@ class StateStore:
             )
 
     def remove_applied_tag(self, item_id: str, tag: str) -> None:
-        with self._conn:
+        with self._lock, self._conn:
             self._conn.execute(
                 "DELETE FROM applied_tags WHERE item_id = ? AND tag = ?",
                 (item_id, tag),
@@ -147,14 +171,15 @@ class StateStore:
         not_found_ttl_seconds: int,
         now: float | None = None,
     ) -> CachedAvailability | None:
-        row = self._conn.execute(
-            """
-            SELECT media_type, tmdb_id, region, flatrate_json, offers_json, link, fetched_at, status_code
-            FROM tmdb_cache
-            WHERE media_type = ? AND tmdb_id = ? AND region = ?
-            """,
-            (media_type, str(tmdb_id), region.upper()),
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT media_type, tmdb_id, region, flatrate_json, offers_json, link, fetched_at, status_code
+                FROM tmdb_cache
+                WHERE media_type = ? AND tmdb_id = ? AND region = ?
+                """,
+                (media_type, str(tmdb_id), region.upper()),
+            ).fetchone()
         if row is None:
             return None
 
@@ -204,7 +229,7 @@ class StateStore:
         ts = time.time() if fetched_at is None else fetched_at
         region_up = region.upper()
         offers_dict = offers if offers is not None else {"flatrate": flatrate}
-        with self._conn:
+        with self._lock, self._conn:
             self._conn.execute(
                 """
                 INSERT INTO tmdb_cache (media_type, tmdb_id, region, flatrate_json, offers_json, link, fetched_at, status_code)
@@ -238,16 +263,90 @@ class StateStore:
             offers={k: tuple(v) for k, v in offers_dict.items()},
         )
 
+    # --- Historique des exécutions & instantanés (doublons) ---
+
+    def record_run(
+        self,
+        run_id: str,
+        *,
+        trigger: str,
+        dry_run: bool,
+        region: str,
+        summary: dict[str, Any],
+        started_at: str | None = None,
+    ) -> None:
+        ts = started_at or datetime.now(timezone.utc).isoformat()
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO runs_history (run_id, started_at, trigger, dry_run, region, summary_json)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (run_id, ts, trigger, 1 if dry_run else 0, region, json.dumps(summary, ensure_ascii=False)),
+            )
+
+    def get_recent_runs(self, limit: int = 25) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT run_id, started_at, trigger, dry_run, region, summary_json
+                FROM runs_history
+                ORDER BY started_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            out.append(
+                {
+                    "run_id": str(r["run_id"]),
+                    "started_at": str(r["started_at"]),
+                    "trigger": str(r["trigger"]),
+                    "dry_run": bool(r["dry_run"]),
+                    "region": str(r["region"]),
+                    "summary": json.loads(str(r["summary_json"])),
+                }
+            )
+        return out
+
+    def save_snapshot(self, name: str, payload: dict[str, Any]) -> None:
+        ts = datetime.now(timezone.utc).isoformat()
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO snapshots (name, updated_at, payload_json)
+                VALUES (?, ?, ?)
+                """,
+                (name, ts, json.dumps(payload, ensure_ascii=False)),
+            )
+
+    def get_snapshot(self, name: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT updated_at, payload_json FROM snapshots WHERE name = ?",
+                (name,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "updated_at": str(row["updated_at"]),
+            "payload": json.loads(str(row["payload_json"])),
+        }
+
     def get_stats(self) -> dict[str, object]:
-        tag_rows = self._conn.execute(
-            "SELECT tag, COUNT(*) AS cnt FROM applied_tags GROUP BY tag ORDER BY tag"
-        ).fetchall()
-        total_tags = self._conn.execute("SELECT COUNT(*) FROM applied_tags").fetchone()[0]
-        total_items = self._conn.execute("SELECT COUNT(DISTINCT item_id) FROM applied_tags").fetchone()[0]
-        cache_count = self._conn.execute("SELECT COUNT(*) FROM tmdb_cache").fetchone()[0]
+        with self._lock:
+            tag_rows = self._conn.execute(
+                "SELECT tag, COUNT(*) AS cnt FROM applied_tags GROUP BY tag ORDER BY tag"
+            ).fetchall()
+            total_tags = self._conn.execute("SELECT COUNT(*) FROM applied_tags").fetchone()[0]
+            total_items = self._conn.execute("SELECT COUNT(DISTINCT item_id) FROM applied_tags").fetchone()[0]
+            cache_count = self._conn.execute("SELECT COUNT(*) FROM tmdb_cache").fetchone()[0]
+            runs_count = self._conn.execute("SELECT COUNT(*) FROM runs_history").fetchone()[0]
         return {
             "tracked_tags_total": int(total_tags),
             "tracked_items_total": int(total_items),
             "tracked_tags_by_name": {str(r["tag"]): int(r["cnt"]) for r in tag_rows},
             "tmdb_cache_entries": int(cache_count),
+            "runs_history_count": int(runs_count),
         }

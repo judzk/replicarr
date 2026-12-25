@@ -1,0 +1,11 @@
+[Unit]
+Description=Replicarr (tags streaming Jellyfin & doublons Radarr/Sonarr)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/replicarr
+# En simulation par défaut. Ajouter --apply uniquement après validation.
+ExecStart=/usr/bin/python3 -m replicarr sync
+Environment=PYTHONUNBUFFERED=1

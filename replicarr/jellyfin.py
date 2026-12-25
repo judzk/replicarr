@@ -18,12 +18,8 @@ class JellyfinError(RuntimeError):
 
 
 def apply_tags_to_dto(dto: dict[str, Any], new_tags: list[str]) -> dict[str, Any]:
-    """Retourne une copie complète du DTO Jellyfin avec uniquement Tags mis à jour.
-
-    Protège tous les autres champs et garantit que Tags n'est jamais None.
-    """
+    """Retourne une copie complète du DTO Jellyfin avec uniquement Tags mis à jour."""
     updated = copy.deepcopy(dto)
-    # Déduplication en préservant l'ordre
     deduped: list[str] = []
     seen: set[str] = set()
     for tag in new_tags:
@@ -34,14 +30,13 @@ def apply_tags_to_dto(dto: dict[str, Any], new_tags: list[str]) -> dict[str, Any
             deduped.append(cleaned)
             seen.add(cleaned)
     updated["Tags"] = deduped
-    # Évite les ArgumentNullException si LockedFields est explicitement null
     if "LockedFields" in updated and updated["LockedFields"] is None:
         updated["LockedFields"] = []
     return updated
 
 
 def save_item_backup(backups_dir: Path, run_id: str, item_dto: dict[str, Any]) -> Path:
-    """Sauvegarde l'objet complet Jellyfin d'un item avant modification."""
+    """Sauvegarde l'objet complet Jellyfin d'un item avant modification (sans écrasement)."""
     item_id = str(item_dto.get("Id", "unknown"))
     run_dir = backups_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -95,7 +90,7 @@ class JellyfinClient:
         headers = {
             "X-Emby-Token": self._api_key,
             "Accept": "application/json",
-            "User-Agent": "JellyfinStreamingTagger/0.2",
+            "User-Agent": "Replicarr/0.3",
         }
         if has_body:
             headers["Content-Type"] = "application/json"
@@ -128,8 +123,11 @@ class JellyfinClient:
         result = self._request_json("GET", "/System/Info/Public")
         return result if isinstance(result, dict) else {}
 
+    def get_system_info(self) -> dict[str, Any]:
+        result = self._request_json("GET", "/System/Info")
+        return result if isinstance(result, dict) else {}
+
     def resolve_user_id(self) -> str:
-        """Retourne user_id configuré, ou résout un administrateur via GET /Users."""
         if self._user_id:
             return self._user_id
         users = self._request_json("GET", "/Users")
@@ -147,7 +145,6 @@ class JellyfinClient:
         return uid
 
     def get_libraries(self) -> list[dict[str, str]]:
-        """Retourne les bibliothèques Jellyfin via GET /Library/VirtualFolders."""
         payload = self._request_json("GET", "/Library/VirtualFolders")
         if not isinstance(payload, list):
             return []
@@ -168,7 +165,6 @@ class JellyfinClient:
         limit: int | None = None,
         parent_id: str | None = None,
     ) -> Iterator[dict[str, Any]]:
-        """Parcourt les films/séries de Jellyfin par pagination."""
         start_index = 0
         yielded = 0
         include_types = ",".join(item_types)
@@ -190,11 +186,7 @@ class JellyfinClient:
             }
             if parent_id:
                 params["ParentId"] = parent_id
-            payload = self._request_json(
-                "GET",
-                "/Items",
-                params=params,
-            )
+            payload = self._request_json("GET", "/Items", params=params)
             items = (payload or {}).get("Items") or [] if isinstance(payload, dict) else []
             if not items:
                 return
@@ -210,7 +202,6 @@ class JellyfinClient:
                 return
 
     def get_item_full(self, item_id: str) -> dict[str, Any]:
-        """Récupère l'objet complet BaseItemDto via GET /Users/{userId}/Items/{itemId}."""
         user_id = self.resolve_user_id()
         result = self._request_json("GET", f"/Users/{user_id}/Items/{item_id}")
         if not isinstance(result, dict):
@@ -218,5 +209,4 @@ class JellyfinClient:
         return result
 
     def update_item(self, item_id: str, full_dto: dict[str, Any]) -> None:
-        """Met à jour un item Jellyfin via POST /Items/{itemId} avec son DTO complet."""
         self._request_json("POST", f"/Items/{item_id}", body=full_dto)

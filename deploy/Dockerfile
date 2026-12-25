@@ -3,12 +3,14 @@ FROM python:3.13-slim
 WORKDIR /app
 
 COPY pyproject.toml ./
-COPY streaming_tagger/ ./streaming_tagger/
+COPY replicarr/ ./replicarr/
 COPY config/ ./config/
 COPY examples/ ./examples/
 
 RUN mkdir -p /app/data
 
-# Simulation par défaut : passer "sync --apply" explicitement après validation.
-ENTRYPOINT ["python3", "-m", "streaming_tagger"]
-CMD ["sync"]
+EXPOSE 8787
+
+# Démarre l'interface web (le cron interne reste désactivé par défaut).
+ENTRYPOINT ["python3", "-m", "replicarr"]
+CMD ["web", "--host", "0.0.0.0", "--port", "8787"]

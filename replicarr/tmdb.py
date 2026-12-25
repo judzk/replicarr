@@ -9,8 +9,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from streaming_tagger.config import DEFAULT_TMDB_BASE_URL, VALID_OFFER_TYPES, PlatformsConfig
-from streaming_tagger.state import CachedAvailability, StateStore
+from replicarr.config import DEFAULT_TMDB_BASE_URL, VALID_OFFER_TYPES, PlatformsConfig
+from replicarr.state import CachedAvailability, StateStore
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +82,7 @@ class TmdbClient:
         query = dict(params or {})
         headers = {
             "Accept": "application/json",
-            "User-Agent": "JellyfinStreamingTagger/0.2",
+            "User-Agent": "Replicarr/0.3",
         }
         if self._read_access_token:
             headers["Authorization"] = f"Bearer {self._read_access_token}"
@@ -92,7 +92,7 @@ class TmdbClient:
         return urllib.request.Request(url, headers=headers, method="GET")
 
     def _get_json(self, path: str, params: dict[str, str] | None = None) -> tuple[int, dict[str, Any]]:
-        safe_target = f"{path}"
+        safe_target = path
         req = self._build_request(path, params)
         attempt = 0
         while True:
@@ -144,6 +144,11 @@ class TmdbClient:
                     self._sleep(wait)
                     continue
                 raise TmdbError(f"Échec TMDB sur {safe_target} : {type(exc).__name__}") from None
+
+    def test_connection(self) -> dict[str, Any]:
+        """Teste la clé API TMDB en lecture seule via /configuration."""
+        _, payload = self._get_json("/configuration")
+        return {"ok": True, "images_base_url": ((payload.get("images") or {}).get("secure_base_url") or "")}
 
     def get_availability(
         self,
@@ -225,7 +230,6 @@ class TmdbClient:
         *,
         use_cache: bool = True,
     ) -> CachedAvailability:
-        """Alias rétrocompatible vers get_availability."""
         return self.get_availability(media_type, tmdb_id, region=region, use_cache=use_cache)
 
     def list_watch_providers(self, media_type: str, region: str = "FR", language: str = "fr-FR") -> list[dict[str, Any]]:

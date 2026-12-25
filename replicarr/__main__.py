@@ -1,4 +1,4 @@
-from streaming_tagger.cli import main
+from replicarr.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

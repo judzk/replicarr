@@ -3,16 +3,17 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "jellyfin-streaming-tagger"
-version = "0.2.0"
-description = "Outil libre et modulable pour tagger les films et séries Jellyfin selon leur disponibilité en streaming (TMDB / JustWatch)."
+name = "replicarr"
+version = "0.3.0"
+description = "Outil libre et modulable pour tagger les médias Jellyfin selon leur disponibilité streaming (TMDB / JustWatch), suivre les doublons Radarr/Sonarr et gérer crons/notifications via interface web."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = []
-keywords = ["jellyfin", "tmdb", "justwatch", "streaming", "tags", "self-hosted"]
+keywords = ["replicarr", "jellyfin", "radarr", "sonarr", "tmdb", "justwatch", "streaming", "ntfy", "discord", "self-hosted"]
 classifiers = [
     "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
     "Environment :: Console",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
@@ -23,7 +24,10 @@ classifiers = [
 ]
 
 [project.scripts]
-streaming-tagger = "streaming_tagger.cli:main"
+replicarr = "replicarr.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["streaming_tagger*"]
+include = ["replicarr*"]
+
+[tool.setuptools.package-data]
+replicarr = ["ui/*.html"]
