@@ -196,6 +196,20 @@
     .bar-fill { height: 100%; background: linear-gradient(90deg, var(--amber), var(--cyan)); border-radius: 999px; }
     .bar-val { width: 110px; text-align: right; font-size: 12px; color: var(--muted); flex-shrink: 0; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .section-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      margin: 18px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    }
+    .section-head:first-child { margin-top: 0; }
+    .section-head h2 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--amber); font-weight: 700; }
+    .section-head span { font-size: 12px; color: var(--muted); }
+    .card.soon {
+      border-style: dashed; background: rgba(18, 23, 34, 0.55);
+      display: flex; flex-direction: column; justify-content: center; gap: 4px; color: var(--muted);
+    }
+    .save-bar {
+      margin-top: 18px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
     .hint { font-size: 11.5px; color: var(--muted); }
     .sep { height: 1px; background: var(--border); margin: 14px 0; }
   </style>
@@ -469,45 +483,67 @@
 
     <!-- CLÉS API -->
     <section id="tab-config" class="tab-panel">
+      <div class="section-head">
+        <h2>1. Référentiel</h2>
+        <span>Métadonnées &amp; disponibilités streaming (JustWatch via TMDB)</span>
+      </div>
+      <div class="card">
+        <h3>TMDB <span class="tag amber">Obligatoire</span></h3>
+        <p class="sub">Les secrets enregistrés ne sont jamais renvoyés en clair. Laissez le champ vide pour conserver la clé existante.</p>
+        <div class="grid grid-2">
+          <label class="field">Clé API TMDB v3 <span class="hint" id="tmdb-key-hint"></span><input type="password" id="cfg-tmdb-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
+          <label class="field">Jeton lecture TMDB v4 (optionnel) <span class="hint" id="tmdb-tok-hint"></span><input type="password" id="cfg-tmdb-tok" placeholder="Optionnel" autocomplete="off" /></label>
+        </div>
+        <div class="row">
+          <label class="field grow">URL API TMDB <span class="hint" id="tmdb-url-lock"></span><input type="text" inputmode="url" id="cfg-tmdb-url" placeholder="https://api.themoviedb.org/3" /></label>
+          <label class="field" style="min-width:140px; max-width:170px;">Délai requêtes (s)<input type="text" inputmode="decimal" id="cfg-tmdb-delay" placeholder="0.25" /></label>
+          <label class="field" style="min-width:140px; max-width:170px;">Cache TTL (s)<input type="text" inputmode="numeric" id="cfg-tmdb-ttl" placeholder="86400" /></label>
+        </div>
+        <button class="btn sm cyan" type="button" data-test-svc="tmdb">Tester TMDB</button>
+      </div>
+
+      <div class="section-head">
+        <h2>2. Lecteur multimédia</h2>
+        <span>Médiathèque sur laquelle Replicarr applique les tags</span>
+      </div>
       <div class="grid grid-2">
         <div class="card">
-          <h3>TMDB (obligatoire)</h3>
-          <p class="sub">Les secrets enregistrés ne sont jamais renvoyés en clair. Laissez le champ vide pour conserver la clé existante.</p>
-          <label class="field">Clé API TMDB v3 <span class="hint" id="tmdb-key-hint"></span><input type="password" id="cfg-tmdb-key" placeholder="Coller une nouvelle clé" /></label>
-          <label class="field">Jeton lecture TMDB v4 (optionnel) <span class="hint" id="tmdb-tok-hint"></span><input type="password" id="cfg-tmdb-tok" placeholder="Optionnel" /></label>
-          <label class="field">URL API TMDB<input type="url" id="cfg-tmdb-url" /></label>
-          <div class="row">
-            <label class="field grow">Délai requêtes (s)<input type="number" step="0.05" min="0" id="cfg-tmdb-delay" /></label>
-            <label class="field grow">Cache TTL (s)<input type="number" min="0" id="cfg-tmdb-ttl" /></label>
-          </div>
-          <button class="btn sm cyan" data-test-svc="tmdb">Tester TMDB</button>
-        </div>
-
-        <div class="card">
-          <h3>Jellyfin (tags)</h3>
-          <label class="field">URL Jellyfin<input type="url" id="cfg-jf-url" placeholder="https://jellyfin.example.com" /></label>
-          <label class="field">Clé API Jellyfin <span class="hint" id="jf-key-hint"></span><input type="password" id="cfg-jf-key" placeholder="Coller une nouvelle clé" /></label>
+          <h3>Jellyfin <span class="tag">Tags</span></h3>
+          <label class="field">URL Jellyfin <span class="hint" id="jf-url-lock"></span><input type="text" inputmode="url" id="cfg-jf-url" placeholder="https://jellyfin.example.com" /></label>
+          <label class="field">Clé API Jellyfin <span class="hint" id="jf-key-hint"></span><input type="password" id="cfg-jf-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
           <label class="field">USER_ID (optionnel — auto si vide)<input type="text" id="cfg-jf-user" /></label>
-          <button class="btn sm cyan" data-test-svc="jellyfin">Tester Jellyfin</button>
+          <button class="btn sm cyan" type="button" data-test-svc="jellyfin">Tester Jellyfin</button>
         </div>
 
-        <div class="card">
-          <h3>Radarr (doublons films — lecture seule)</h3>
-          <label class="field">URL Radarr<input type="url" id="cfg-radarr-url" placeholder="http://radarr:7878" /></label>
-          <label class="field">Clé API Radarr <span class="hint" id="radarr-key-hint"></span><input type="password" id="cfg-radarr-key" placeholder="Coller une nouvelle clé" /></label>
-          <button class="btn sm cyan" data-test-svc="radarr">Tester Radarr</button>
-        </div>
-
-        <div class="card">
-          <h3>Sonarr (doublons séries — lecture seule)</h3>
-          <label class="field">URL Sonarr<input type="url" id="cfg-sonarr-url" placeholder="http://sonarr:8989" /></label>
-          <label class="field">Clé API Sonarr <span class="hint" id="sonarr-key-hint"></span><input type="password" id="cfg-sonarr-key" placeholder="Coller une nouvelle clé" /></label>
-          <button class="btn sm cyan" data-test-svc="sonarr">Tester Sonarr</button>
+        <div class="card soon">
+          <h3>Plex / Emby <span class="tag">Bientôt</span></h3>
+          <p class="sub" style="margin:0;">Emplacement prévu pour de futurs connecteurs de lecteurs multimédias (non actif dans cette version).</p>
         </div>
       </div>
 
-      <div style="margin-top:14px;">
-        <button class="btn primary" id="btn-save-config">Enregistrer les clés API</button>
+      <div class="section-head">
+        <h2>3. Downloaders (lecture seule)</h2>
+        <span>Analyse des doublons et de l'espace disque potentiellement libérable</span>
+      </div>
+      <div class="grid grid-2">
+        <div class="card">
+          <h3>Radarr <span class="tag">Films</span></h3>
+          <label class="field">URL Radarr <span class="hint" id="radarr-url-lock"></span><input type="text" inputmode="url" id="cfg-radarr-url" placeholder="http://Radarr:7878" /></label>
+          <label class="field">Clé API Radarr <span class="hint" id="radarr-key-hint"></span><input type="password" id="cfg-radarr-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
+          <button class="btn sm cyan" type="button" data-test-svc="radarr">Tester Radarr</button>
+        </div>
+
+        <div class="card">
+          <h3>Sonarr <span class="tag">Séries</span></h3>
+          <label class="field">URL Sonarr <span class="hint" id="sonarr-url-lock"></span><input type="text" inputmode="url" id="cfg-sonarr-url" placeholder="http://Sonarr:8989" /></label>
+          <label class="field">Clé API Sonarr <span class="hint" id="sonarr-key-hint"></span><input type="password" id="cfg-sonarr-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
+          <button class="btn sm cyan" type="button" data-test-svc="sonarr">Tester Sonarr</button>
+        </div>
+      </div>
+
+      <div class="save-bar">
+        <button class="btn primary" type="button" id="btn-save-config">Enregistrer les clés API</button>
+        <span class="hint" id="cfg-save-status"></span>
       </div>
     </section>
 
@@ -525,7 +561,7 @@
 
   <footer class="safe-area-bottom">
     <div class="footer-inner">
-      <span id="footer-version">Replicarr v0.3.0 — Licence MIT</span>
+      <span id="footer-version">Replicarr v0.3.1 — Licence MIT</span>
       <span id="footer-attribution">Données de disponibilité streaming fournies par JustWatch via l'API TMDB.</span>
     </div>
   </footer>
@@ -689,15 +725,19 @@
       document.getElementById("cfg-tmdb-url").value = c.tmdb.base_url || "";
       document.getElementById("cfg-tmdb-delay").value = c.tmdb.rate_delay ?? 0.25;
       document.getElementById("cfg-tmdb-ttl").value = c.tmdb.cache_ttl ?? 86400;
-      document.getElementById("tmdb-key-hint").textContent = c.tmdb.has_api_key ? `(${c.tmdb.api_key_masked})` : "(non configurée)";
-      document.getElementById("tmdb-tok-hint").textContent = c.tmdb.has_read_access_token ? `(${c.tmdb.read_access_token_masked})` : "(vide)";
+      document.getElementById("tmdb-url-lock").textContent = c.tmdb.locked_base_url ? "(fixé par variable env)" : "";
+      document.getElementById("jf-url-lock").textContent = c.jellyfin.locked_url ? "(fixé par variable env)" : "";
+      document.getElementById("radarr-url-lock").textContent = c.radarr.locked_url ? "(fixé par variable env)" : "";
+      document.getElementById("sonarr-url-lock").textContent = c.sonarr.locked_url ? "(fixé par variable env)" : "";
+      document.getElementById("tmdb-key-hint").textContent = c.tmdb.has_api_key ? `(${c.tmdb.api_key_masked}${c.tmdb.locked_api_key ? " · env" : ""})` : "(non configurée)";
+      document.getElementById("tmdb-tok-hint").textContent = c.tmdb.has_read_access_token ? `(${c.tmdb.read_access_token_masked}${c.tmdb.locked_read_access_token ? " · env" : ""})` : "(vide)";
       document.getElementById("cfg-jf-url").value = c.jellyfin.url || "";
-      document.getElementById("jf-key-hint").textContent = c.jellyfin.has_api_key ? `(${c.jellyfin.api_key_masked})` : "(non configurée)";
+      document.getElementById("jf-key-hint").textContent = c.jellyfin.has_api_key ? `(${c.jellyfin.api_key_masked}${c.jellyfin.locked_api_key ? " · env" : ""})` : "(non configurée)";
       document.getElementById("cfg-jf-user").value = c.jellyfin.user_id || "";
       document.getElementById("cfg-radarr-url").value = c.radarr.url || "";
-      document.getElementById("radarr-key-hint").textContent = c.radarr.has_api_key ? `(${c.radarr.api_key_masked})` : "(non configurée)";
+      document.getElementById("radarr-key-hint").textContent = c.radarr.has_api_key ? `(${c.radarr.api_key_masked}${c.radarr.locked_api_key ? " · env" : ""})` : "(non configurée)";
       document.getElementById("cfg-sonarr-url").value = c.sonarr.url || "";
-      document.getElementById("sonarr-key-hint").textContent = c.sonarr.has_api_key ? `(${c.sonarr.api_key_masked})` : "(non configurée)";
+      document.getElementById("sonarr-key-hint").textContent = c.sonarr.has_api_key ? `(${c.sonarr.api_key_masked}${c.sonarr.locked_api_key ? " · env" : ""})` : "(non configurée)";
 
       const n = c.notifications;
       document.getElementById("notif-on-sync").checked = !!n.on_sync_complete;
@@ -827,14 +867,18 @@
     });
 
     document.getElementById("btn-save-config").addEventListener("click", async () => {
+      const statusEl = document.getElementById("cfg-save-status");
+      statusEl.textContent = "Enregistrement...";
       try {
+        const delayRaw = document.getElementById("cfg-tmdb-delay").value.trim().replace(",", ".");
+        const ttlRaw = document.getElementById("cfg-tmdb-ttl").value.trim().replace(/\s+/g, "");
         const payload = {
           tmdb: {
             base_url: document.getElementById("cfg-tmdb-url").value.trim(),
             api_key: document.getElementById("cfg-tmdb-key").value,
             read_access_token: document.getElementById("cfg-tmdb-tok").value,
-            rate_delay: document.getElementById("cfg-tmdb-delay").value,
-            cache_ttl: document.getElementById("cfg-tmdb-ttl").value,
+            rate_delay: delayRaw,
+            cache_ttl: ttlRaw,
           },
           jellyfin: {
             url: document.getElementById("cfg-jf-url").value.trim(),
@@ -852,9 +896,13 @@
         };
         await api("/api/config", { method: "PUT", body: payload });
         ["cfg-tmdb-key", "cfg-tmdb-tok", "cfg-jf-key", "cfg-radarr-key", "cfg-sonarr-key"].forEach(id => document.getElementById(id).value = "");
+        statusEl.textContent = "✓ Configuration enregistrée (permissions 0600).";
         toast("Clés API enregistrées (permissions 0600).");
         await loadConfig(); await loadStatus();
-      } catch (e) { toast(e.message, true); }
+      } catch (e) {
+        statusEl.textContent = "✗ " + e.message;
+        toast(e.message, true);
+      }
     });
 
     document.querySelectorAll("[data-test-svc]").forEach(btn => {

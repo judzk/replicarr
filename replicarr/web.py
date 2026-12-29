@@ -52,6 +52,15 @@ def _is_masked_or_empty(val: Any) -> bool:
     return not s or s.startswith(_MAX_SECRET_PLACEHOLDER_PREFIX)
 
 
+def _normalize_service_url(raw: Any, label: str) -> str:
+    val = str(raw or "").strip().rstrip("/")
+    if not val:
+        return ""
+    if not val.startswith(("http://", "https://")):
+        raise ValueError(f"URL {label} invalide : doit commencer par http:// ou https:// (reçu: {val!r})")
+    return val
+
+
 def _merge_secret(existing: str, submitted: Any, clear: bool = False) -> str:
     if clear:
         return ""
@@ -355,7 +364,7 @@ class ReplicarrApp:
                 src = patch["tmdb"]
                 cur = raw.setdefault("tmdb", {})
                 if "base_url" in src:
-                    cur["base_url"] = str(src["base_url"]).strip().rstrip("/")
+                    cur["base_url"] = _normalize_service_url(src["base_url"], "TMDB")
                 if "api_key" in src or src.get("clear_api_key"):
                     cur["api_key"] = _merge_secret(
                         str(cur.get("api_key", "")),
@@ -370,7 +379,8 @@ class ReplicarrApp:
                     )
                 for num_key in ("rate_delay", "cache_ttl", "not_found_ttl"):
                     if num_key in src and src[num_key] != "" and src[num_key] is not None:
-                        val = float(src[num_key]) if num_key == "rate_delay" else int(src[num_key])
+                        cleaned_num = str(src[num_key]).strip().replace(",", ".")
+                        val = float(cleaned_num) if num_key == "rate_delay" else int(float(cleaned_num))
                         if val < 0:
                             raise ValueError(f"{num_key} doit être >= 0")
                         cur[num_key] = val
@@ -380,7 +390,7 @@ class ReplicarrApp:
                     src = patch[svc]
                     cur = raw.setdefault(svc, {})
                     if "url" in src:
-                        cur["url"] = str(src["url"]).strip().rstrip("/")
+                        cur["url"] = _normalize_service_url(src["url"], svc.capitalize())
                     if "api_key" in src or src.get("clear_api_key"):
                         cur["api_key"] = _merge_secret(
                             str(cur.get("api_key", "")),

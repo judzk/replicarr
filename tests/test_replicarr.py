@@ -427,6 +427,40 @@ class SyncDuplicatesNotificationsCronTests(unittest.TestCase):
                 self.assertTrue(put_res2["config"]["tmdb"]["has_api_key"])
                 self.assertEqual(put_res2["config"]["tmdb"]["rate_delay"], 0.5)
 
+                # Virgule française acceptée pour rate_delay + URL complète avec sous-chemin acceptée
+                put_comma = urllib.request.Request(
+                    base + "/api/config",
+                    data=json.dumps(
+                        {
+                            "tmdb": {"rate_delay": "0,25"},
+                            "radarr": {"url": "https://media.example.com/movies/"},
+                            "sonarr": {"url": "http://Sonarr:8989"},
+                        }
+                    ).encode(),
+                    method="PUT",
+                    headers={"Authorization": auth_hdr, "X-Replicarr-Request": "1", "Content-Type": "application/json"},
+                )
+                comma_res = json.loads(urllib.request.urlopen(put_comma, timeout=5).read().decode())
+                self.assertEqual(comma_res["config"]["tmdb"]["rate_delay"], 0.25)
+                self.assertEqual(comma_res["config"]["radarr"]["url"], "https://media.example.com/movies")
+                self.assertEqual(comma_res["config"]["sonarr"]["url"], "http://Sonarr:8989")
+
+                # URL sans schéma -> 400 explicite
+                bad_url = urllib.request.Request(
+                    base + "/api/config",
+                    data=json.dumps({"radarr": {"url": "radarr:7878"}}).encode(),
+                    method="PUT",
+                    headers={"Authorization": auth_hdr, "X-Replicarr-Request": "1", "Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as url_err:
+                    urllib.request.urlopen(bad_url, timeout=5)
+                self.assertEqual(url_err.exception.code, 400)
+
+                # Les 3 sections demandées sont présentes dans l'UI
+                self.assertIn("1. Référentiel", html)
+                self.assertIn("2. Lecteur multimédia", html)
+                self.assertIn("3. Downloaders", html)
+
                 # Export CSV doublons
                 csv_req = urllib.request.Request(base + "/api/duplicates/export?format=csv", headers={"Authorization": auth_hdr})
                 csv_body = urllib.request.urlopen(csv_req, timeout=5).read().decode()

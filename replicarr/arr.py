@@ -81,7 +81,9 @@ class _BaseArrClient:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             raise ArrError(f"{self.service_name} HTTP {exc.code} sur GET {path}") from None
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        except urllib.error.URLError as exc:
+            raise ArrError(f"Erreur {self.service_name} sur GET {path} ({self._base_url}) : {exc.reason}") from None
+        except (TimeoutError, json.JSONDecodeError) as exc:
             raise ArrError(f"Erreur {self.service_name} sur GET {path} : {type(exc).__name__}") from None
 
     def get_system_status(self) -> dict[str, Any]:

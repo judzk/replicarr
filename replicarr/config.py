@@ -246,6 +246,17 @@ class Settings:
 
     def to_public_dict(self) -> dict[str, Any]:
         """Sérialise les paramètres pour l'API web en masquant strictement tous les secrets."""
+        env_locked = {
+            "tmdb_api_key": bool(os.environ.get("TMDB_API_KEY", "").strip()),
+            "tmdb_read_access_token": bool(os.environ.get("TMDB_READ_ACCESS_TOKEN", "").strip()),
+            "tmdb_base_url": bool(os.environ.get("TMDB_BASE_URL", "").strip()),
+            "jellyfin_url": bool(os.environ.get("JELLYFIN_URL", "").strip()),
+            "jellyfin_api_key": bool(os.environ.get("JELLYFIN_API_KEY", "").strip()),
+            "radarr_url": bool(os.environ.get("RADARR_URL", "").strip()),
+            "radarr_api_key": bool(os.environ.get("RADARR_API_KEY", "").strip()),
+            "sonarr_url": bool(os.environ.get("SONARR_URL", "").strip()),
+            "sonarr_api_key": bool(os.environ.get("SONARR_API_KEY", "").strip()),
+        }
         return {
             "tmdb": {
                 "base_url": self.tmdb_base_url,
@@ -256,22 +267,31 @@ class Settings:
                 "rate_delay": self.tmdb_rate_delay,
                 "cache_ttl": self.tmdb_cache_ttl,
                 "not_found_ttl": self.tmdb_not_found_ttl,
+                "locked_api_key": env_locked["tmdb_api_key"],
+                "locked_read_access_token": env_locked["tmdb_read_access_token"],
+                "locked_base_url": env_locked["tmdb_base_url"],
             },
             "jellyfin": {
                 "url": self.jellyfin_url,
                 "has_api_key": bool(self.jellyfin_api_key),
                 "api_key_masked": mask_secret(self.jellyfin_api_key),
                 "user_id": self.jellyfin_user_id,
+                "locked_url": env_locked["jellyfin_url"],
+                "locked_api_key": env_locked["jellyfin_api_key"],
             },
             "radarr": {
                 "url": self.radarr_url,
                 "has_api_key": bool(self.radarr_api_key),
                 "api_key_masked": mask_secret(self.radarr_api_key),
+                "locked_url": env_locked["radarr_url"],
+                "locked_api_key": env_locked["radarr_api_key"],
             },
             "sonarr": {
                 "url": self.sonarr_url,
                 "has_api_key": bool(self.sonarr_api_key),
                 "api_key_masked": mask_secret(self.sonarr_api_key),
+                "locked_url": env_locked["sonarr_url"],
+                "locked_api_key": env_locked["sonarr_api_key"],
             },
             "web": {
                 "host": self.web_host,
@@ -387,7 +407,8 @@ def load_env_file(path: Path) -> dict[str, str]:
 def _parse_float(value: Any, default: float, name: str) -> float:
     if value is None or value == "":
         return default
-    parsed = float(value)
+    cleaned = str(value).strip().replace(",", ".")
+    parsed = float(cleaned)
     if parsed < 0:
         raise ValueError(f"{name} doit être >= 0 (reçu: {parsed})")
     return parsed
@@ -396,7 +417,8 @@ def _parse_float(value: Any, default: float, name: str) -> float:
 def _parse_int(value: Any, default: int, name: str) -> int:
     if value is None or value == "":
         return default
-    parsed = int(value)
+    cleaned = str(value).strip().replace(" ", "")
+    parsed = int(float(cleaned)) if "." in cleaned or "," in cleaned else int(cleaned)
     if parsed < 0:
         raise ValueError(f"{name} doit être >= 0 (reçu: {parsed})")
     return parsed
