@@ -25,12 +25,12 @@ python3 -m replicarr web
 python3 -m replicarr web --base-path /replicarr
 ```
 
-Ou avec Docker Compose :
+Ou avec Docker Compose (fonctionne même sans `.env` préalable) :
 
 ```bash
-cp .env.example .env
-# Renseignez REPLICARR_WEB_PASSWORD si vous exposez hors 127.0.0.1
-docker compose -f deploy/docker-compose.yml up -d
+docker compose up -d
+# Ouvrir http://127.0.0.1:8787
+# Optionnel : copier .env.example en .env pour définir REPLICARR_WEB_PASSWORD, TZ, etc.
 ```
 
 L'interface web permet de déclarer et tester **TMDB**, **Jellyfin**, **Radarr** et **Sonarr**, d'éditer les plateformes (et de découvrir les vrais `provider_id` de n'importe quel pays via TMDB), de gérer la **planification cron** (désactivée par défaut) et la stack de **notifications** (**ntfy**, **Discord**, **Gotify**, **Telegram**, **Webhook**).

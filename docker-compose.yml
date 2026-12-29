@@ -1,13 +1,16 @@
-# Déploiement Docker Compose pour Replicarr (interface web + planificateur interne désactivé par défaut).
-# Démarrage manuel :
-#   docker compose -f deploy/docker-compose.yml up -d
+# Replicarr — Docker Compose prêt à l'emploi
 #
-# Recommandation sécurité : définissez REPLICARR_WEB_PASSWORD dans .env si vous exposez hors localhost.
+# Démarrage rapide (fonctionne même sans créer de fichier .env au préalable) :
+#   docker compose up -d
+#   puis ouvrir http://127.0.0.1:8787
+#
+# Recommandation sécurité : si vous exposez hors localhost (REPLICARR_BIND_IP=0.0.0.0),
+# définissez REPLICARR_WEB_PASSWORD dans un fichier .env (voir .env.example).
 
 services:
   replicarr:
     build:
-      context: ..
+      context: .
       dockerfile: deploy/Dockerfile
     image: replicarr:local
     container_name: replicarr
@@ -15,7 +18,8 @@ services:
     ports:
       - "${REPLICARR_BIND_IP:-127.0.0.1}:${REPLICARR_PORT:-8787}:8787"
     env_file:
-      - ../.env
+      - path: .env
+        required: false
     environment:
       - TZ=${TZ:-UTC}
       - REPLICARR_HOST=0.0.0.0
@@ -25,5 +29,7 @@ services:
       - REPLICARR_DATA_DIR=/app/data
       - REPLICARR_LOG_FILE=/app/data/replicarr.log
     volumes:
-      - ${CONFIG_DIR:-../config}:/app/config
-      - ${DATA_DIR:-../data}:/app/data
+      - replicarr_data:/app/data
+
+volumes:
+  replicarr_data:
