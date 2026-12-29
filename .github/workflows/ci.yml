@@ -1,0 +1,197 @@
+name: CI, Security & Docker (GHCR)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests & Vérifications
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node.js (vérification syntaxe JS de l'UI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Tests unitaires
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Simulation CLI (--demo)
+        run: python3 -m replicarr sync --demo
+
+      - name: Vérification syntaxe JS de l'interface web
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile
+          html = pathlib.Path("replicarr/ui/index.html").read_text(encoding="utf-8")
+          m = re.search(r"<script>(.*)</script>", html, re.S)
+          assert m, "Balise <script> introuvable"
+          with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+              f.write(m.group(1))
+              path = f.name
+          subprocess.run(["node", "--check", path], check=True)
+          pathlib.Path(path).unlink()
+          print("UI JS syntax OK")
+          PY
+
+      - name: Validation docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Lint Dockerfile (Hadolint)
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: deploy/Dockerfile
+          ignore: DL3006
+
+  security:
+    name: Sécurité (Trivy & Nuclei)
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image locale pour scan
+        run: docker build -f deploy/Dockerfile -t replicarr:ci .
+
+      - name: Trivy — Scan fichiers (secrets & misconfig)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig,vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"
+
+      - name: Trivy — Scan image Docker (SARIF GitHub Security)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: replicarr:ci
+          format: sarif
+          output: trivy-image.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Upload rapport Trivy vers GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: trivy-image.sarif
+
+      - name: Trivy — Fail si secret détecté
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          exit-code: "1"
+
+      - name: Nuclei — Scan HTTP DAST sur conteneur éphémère
+        run: |
+          docker run -d --name replicarr-dast \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -v replicarr_dast:/app/data \
+            -p 127.0.0.1:8787:8787 replicarr:ci
+          for i in $(seq 1 15); do
+            if curl -sf http://127.0.0.1:8787/api/status >/dev/null; then break; fi
+            sleep 1
+          done
+          docker run --rm --network host projectdiscovery/nuclei:latest \
+            -u http://127.0.0.1:8787 \
+            -tags misconfig,exposure,headers,cve \
+            -severity medium,high,critical \
+            -silent || true
+          docker stop replicarr-dast >/dev/null
+          docker rm replicarr-dast >/dev/null
+          docker volume rm replicarr_dast >/dev/null
+
+  docker:
+    name: Build & Push GHCR (multi-arch)
+    needs: [test, security]
+    if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_NAME: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Connexion GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Optionnel : ajoutez les secrets DHI_USERNAME et DHI_TOKEN dans GitHub
+      # pour builder automatiquement sur Docker Hardened Image (dhi.io/python:3.13)
+      - name: Connexion DHI (optionnelle)
+        id: dhi
+        if: ${{ secrets.DHI_USERNAME != '' && secrets.DHI_TOKEN != '' }}
+        uses: docker/login-action@v3
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DHI_USERNAME }}
+          password: ${{ secrets.DHI_TOKEN }}
+
+      - name: Sélection de l'image de base
+        id: base
+        run: |
+          if [ "${{ steps.dhi.outcome }}" = "success" ]; then
+            echo "python_base=dhi.io/python:3.13" >> "$GITHUB_OUTPUT"
+          else
+            echo "python_base=python:3.13-slim" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Metadata Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Build & Push (linux/amd64, linux/arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            PYTHON_BASE=${{ steps.base.outputs.python_base }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: true
