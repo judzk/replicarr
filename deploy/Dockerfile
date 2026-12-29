@@ -29,6 +29,7 @@ COPY --from=prep --chown=65532:65532 /app /app
 
 # Supprime pip/setuptools/wheel inutiles au runtime (0 dépendance externe, élimine les CVE vendored par pip)
 # Forme exec python3 sans shell : compatible python:3.13-slim et images durcies sans pip (DHI/distroless).
+# hadolint ignore=SC1088
 RUN ["python3", "-c", "import glob, os, shutil\nfor p in glob.glob('/usr/local/lib/python*/site-packages/pip*') + glob.glob('/usr/local/lib/python*/site-packages/setuptools*') + glob.glob('/usr/local/lib/python*/site-packages/wheel*') + glob.glob('/usr/local/bin/pip*'):\n    shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.remove(p) if os.path.exists(p) else None)\n"]
 
 ENV PYTHONUNBUFFERED=1 \
