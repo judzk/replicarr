@@ -136,6 +136,7 @@ jobs:
       packages: write
     env:
       IMAGE_NAME: ghcr.io/${{ github.repository }}
+      HAS_DHI: ${{ secrets.DHI_USERNAME != '' && secrets.DHI_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -156,7 +157,7 @@ jobs:
       # pour builder automatiquement sur Docker Hardened Image (dhi.io/python:3.13)
       - name: Connexion DHI (optionnelle)
         id: dhi
-        if: ${{ secrets.DHI_USERNAME != '' && secrets.DHI_TOKEN != '' }}
+        if: env.HAS_DHI == 'true'
         uses: docker/login-action@v3
         with:
           registry: dhi.io
