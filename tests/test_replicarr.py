@@ -461,6 +461,19 @@ class SyncDuplicatesNotificationsCronTests(unittest.TestCase):
                 self.assertIn("2. Lecteur multimédia", html)
                 self.assertIn("3. Downloaders", html)
 
+                # Test service accepte une URL/clé inline (avant sauvegarde)
+                test_inline = urllib.request.Request(
+                    base + "/api/test/service",
+                    data=json.dumps({"service": "sonarr", "url": "http://127.0.0.1:1", "api_key": "inline-key"}).encode(),
+                    method="POST",
+                    headers={"Authorization": auth_hdr, "X-Replicarr-Request": "1", "Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as inline_err:
+                    urllib.request.urlopen(test_inline, timeout=5)
+                err_body = json.loads(inline_err.exception.read().decode())
+                self.assertNotIn("manquante", err_body.get("error", ""))
+                self.assertIn("127.0.0.1:1", err_body.get("error", ""))
+
                 # Export CSV doublons
                 csv_req = urllib.request.Request(base + "/api/duplicates/export?format=csv", headers={"Authorization": auth_hdr})
                 csv_body = urllib.request.urlopen(csv_req, timeout=5).read().decode()

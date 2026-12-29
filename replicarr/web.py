@@ -778,23 +778,29 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                 settings = app.get_settings()
                 try:
                     if service == "tmdb":
-                        if not settings.has_tmdb_credentials:
-                            raise ValueError("Clé API TMDB manquante.")
+                        api_key = _merge_secret(settings.tmdb_api_key, body.get("api_key"))
+                        read_tok = _merge_secret(settings.tmdb_read_access_token, body.get("read_access_token"))
+                        base_url = _normalize_service_url(body.get("base_url"), "TMDB") or settings.tmdb_base_url
+                        if not (api_key or read_tok):
+                            raise ValueError("Clé API TMDB manquante (collez-la dans le champ puis réessayez).")
                         res = TmdbClient(
-                            api_key=settings.tmdb_api_key,
-                            read_access_token=settings.tmdb_read_access_token,
-                            base_url=settings.tmdb_base_url,
+                            api_key=api_key,
+                            read_access_token=read_tok,
+                            base_url=base_url,
                             rate_delay=0.0,
                             timeout=settings.http_timeout,
                         ).test_connection()
                         self._send_json({"ok": True, "service": "tmdb", "detail": res})
                     elif service == "jellyfin":
-                        if not settings.has_jellyfin_credentials:
-                            raise ValueError("URL ou clé API Jellyfin manquante.")
+                        jf_url = _normalize_service_url(body.get("url"), "Jellyfin") or settings.jellyfin_url
+                        jf_key = _merge_secret(settings.jellyfin_api_key, body.get("api_key"))
+                        jf_user = str(body.get("user_id") if body.get("user_id") is not None else settings.jellyfin_user_id).strip()
+                        if not jf_url or not jf_key:
+                            raise ValueError("URL ou clé API Jellyfin manquante (saisissez-les puis réessayez).")
                         jf = JellyfinClient(
-                            settings.jellyfin_url,
-                            settings.jellyfin_api_key,
-                            user_id=settings.jellyfin_user_id,
+                            jf_url,
+                            jf_key,
+                            user_id=jf_user,
                             timeout=settings.http_timeout,
                         )
                         info = jf.get_system_info()
@@ -811,14 +817,18 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                             }
                         )
                     elif service == "radarr":
-                        if not settings.has_radarr_credentials:
-                            raise ValueError("URL ou clé API Radarr manquante.")
-                        info = RadarrClient(settings.radarr_url, settings.radarr_api_key, timeout=settings.http_timeout).get_system_status()
+                        r_url = _normalize_service_url(body.get("url"), "Radarr") or settings.radarr_url
+                        r_key = _merge_secret(settings.radarr_api_key, body.get("api_key"))
+                        if not r_url or not r_key:
+                            raise ValueError("URL ou clé API Radarr manquante (saisissez-les puis réessayez).")
+                        info = RadarrClient(r_url, r_key, timeout=settings.http_timeout).get_system_status()
                         self._send_json({"ok": True, "service": "radarr", "detail": {"version": info.get("version")}})
                     elif service == "sonarr":
-                        if not settings.has_sonarr_credentials:
-                            raise ValueError("URL ou clé API Sonarr manquante.")
-                        info = SonarrClient(settings.sonarr_url, settings.sonarr_api_key, timeout=settings.http_timeout).get_system_status()
+                        s_url = _normalize_service_url(body.get("url"), "Sonarr") or settings.sonarr_url
+                        s_key = _merge_secret(settings.sonarr_api_key, body.get("api_key"))
+                        if not s_url or not s_key:
+                            raise ValueError("URL ou clé API Sonarr manquante (saisissez-les puis réessayez).")
+                        info = SonarrClient(s_url, s_key, timeout=settings.http_timeout).get_system_status()
                         self._send_json({"ok": True, "service": "sonarr", "detail": {"version": info.get("version")}})
                     else:
                         self._send_json({"error": f"Service inconnu : {service!r}"}, status=400)
@@ -830,9 +840,23 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                 channel = str(body.get("channel", "")).strip().lower()
                 settings = app.get_settings()
                 try:
+                    notifs = settings.notifications
+                    if isinstance(body.get("config"), dict):
+                        from dataclasses import replace as dc_replace
+                        ch_src = body["config"]
+                        ch_cur = notifs.channel(channel)
+                        ch_upd = dc_replace(
+                            ch_cur,
+                            url=_normalize_service_url(ch_src.get("url"), channel.capitalize()) if "url" in ch_src else ch_cur.url,
+                            topic=str(ch_src["topic"]).strip() if "topic" in ch_src else ch_cur.topic,
+                            chat_id=str(ch_src["chat_id"]).strip() if "chat_id" in ch_src else ch_cur.chat_id,
+                            priority=str(ch_src["priority"]).strip() or ch_cur.priority if "priority" in ch_src else ch_cur.priority,
+                            token=_merge_secret(ch_cur.token, ch_src.get("token")) if "token" in ch_src else ch_cur.token,
+                        )
+                        notifs = dc_replace(notifs, **{channel: ch_upd})
                     send_to_channel(
                         channel,
-                        settings.notifications,
+                        notifs,
                         "Replicarr — Notification de test",
                         f"Canal « {channel} » opérationnel.\n{JUSTWATCH_ATTRIBUTION}",
                     )
