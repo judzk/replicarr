@@ -2,7 +2,7 @@
   "minVersion": "0.14.0",
   "services": {
     "replicarr": {
-      "image": "ghcr.io/judzk/replicarr:latest",
+      "image": "ghcr.io/judzk/replicarr:0.3.10",
       "container_name": "replicarr",
       "restart": "unless-stopped",
       "ports": [

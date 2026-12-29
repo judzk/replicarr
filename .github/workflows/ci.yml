@@ -173,15 +173,23 @@ jobs:
             echo "python_base=python:3.13-slim" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Version de l'application
+        id: ver
+        run: |
+          VER="$(python3 -c 'import re, pathlib; print(re.search(r"__version__\s*=\s*\"([^\"]+)\"", pathlib.Path("replicarr/__init__.py").read_text()).group(1))')"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
       - name: Metadata Docker
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=${{ steps.ver.outputs.version }},enable=${{ !startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Build & Push (linux/amd64, linux/arm64)
         uses: docker/build-push-action@v7

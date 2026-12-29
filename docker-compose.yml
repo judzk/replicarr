@@ -12,7 +12,7 @@
 
 services:
   replicarr:
-    image: ${REPLICARR_IMAGE:-ghcr.io/judzk/replicarr:latest}
+    image: ${REPLICARR_IMAGE:-ghcr.io/judzk/replicarr:0.3.10}
     build:
       context: .
       dockerfile: deploy/Dockerfile
