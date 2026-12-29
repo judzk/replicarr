@@ -20,6 +20,7 @@ services:
       - TZ=${TZ:-UTC}
       - REPLICARR_HOST=0.0.0.0
       - REPLICARR_PORT=8787
+      - REPLICARR_BASE_PATH=${REPLICARR_BASE_PATH:-}
       - REPLICARR_CONFIG=/app/config/platforms.json
       - REPLICARR_DATA_DIR=/app/data
       - REPLICARR_LOG_FILE=/app/data/replicarr.log

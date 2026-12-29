@@ -209,6 +209,7 @@ class Settings:
     exclude_libraries_override: tuple[str, ...] = ()
     web_host: str = DEFAULT_WEB_HOST
     web_port: int = DEFAULT_WEB_PORT
+    web_base_path: str = ""
     web_username: str = "admin"
     web_password: str = ""
     schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
@@ -275,6 +276,7 @@ class Settings:
             "web": {
                 "host": self.web_host,
                 "port": self.web_port,
+                "base_path": self.web_base_path,
                 "username": self.web_username,
                 "auth_enabled": bool(self.web_password),
             },
@@ -284,6 +286,16 @@ class Settings:
             "data_dir": str(self.data_dir),
             "log_file": str(self.log_file),
         }
+
+
+def normalize_base_path(raw: str | None) -> str:
+    """Normalise un sous-chemin HTTP (ex: 'replicarr/' -> '/replicarr', '/' -> '')."""
+    if not raw:
+        return ""
+    cleaned = raw.strip().strip("/")
+    if not cleaned:
+        return ""
+    return f"/{cleaned}"
 
 
 def mask_secret(value: str) -> str:
@@ -615,6 +627,7 @@ def load_settings(
         ),
         web_host=get_nested("web", "host", "REPLICARR_HOST", default=DEFAULT_WEB_HOST),
         web_port=_parse_int(web_port_val, DEFAULT_WEB_PORT, "REPLICARR_PORT"),
+        web_base_path=normalize_base_path(get_nested("web", "base_path", "REPLICARR_BASE_PATH", "URL_BASE")),
         web_username=get_nested("web", "username", "REPLICARR_ADMIN_USER", default="admin"),
         web_password=get_nested("web", "password", "REPLICARR_WEB_PASSWORD"),
         schedule=_load_schedule_from_sources(stored),

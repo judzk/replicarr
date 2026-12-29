@@ -302,8 +302,8 @@
           </div>
           <div class="row">
             <button class="btn cyan sm" id="btn-dup-rescan">Scanner maintenant</button>
-            <a class="btn sm" href="/api/duplicates/export?format=csv">Export CSV</a>
-            <a class="btn sm" href="/api/duplicates/export?format=json">Export JSON</a>
+            <a class="btn sm" id="lnk-export-csv" href="/api/duplicates/export?format=csv">Export CSV</a>
+            <a class="btn sm" id="lnk-export-json" href="/api/duplicates/export?format=json">Export JSON</a>
           </div>
         </div>
         <div class="row" style="margin-bottom:8px;">
@@ -533,7 +533,10 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    const BASE = (window.__REPLICARR_BASE__ || "").replace(/\/+$/, "");
     const state = { platformsCfg: null, duplicates: [], config: null, pollTimer: null };
+    document.getElementById("lnk-export-csv").href = `${BASE}/api/duplicates/export?format=csv`;
+    document.getElementById("lnk-export-json").href = `${BASE}/api/duplicates/export?format=json`;
 
     function toast(msg, isErr = false) {
       const el = document.getElementById("toast");
@@ -544,12 +547,13 @@
     }
 
     async function api(url, opts = {}) {
+      const fullUrl = url.startsWith("/") ? `${BASE}${url}` : url;
       const headers = Object.assign({ "X-Replicarr-Request": "1" }, opts.headers || {});
       if (opts.body && typeof opts.body === "object") {
         headers["Content-Type"] = "application/json";
         opts.body = JSON.stringify(opts.body);
       }
-      const res = await fetch(url, Object.assign({}, opts, { headers }));
+      const res = await fetch(fullUrl, Object.assign({}, opts, { headers }));
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       return data;

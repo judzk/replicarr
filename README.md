@@ -21,6 +21,8 @@ Outil **libre (MIT)**, **auto-hébergeable** et **sans dépendance externe** (Py
 ```bash
 python3 -m replicarr web
 # Ouvrir http://127.0.0.1:8787
+# Derrière un reverse-proxy en sous-chemin (avec ou sans StripPathPrefix) :
+python3 -m replicarr web --base-path /replicarr
 ```
 
 Ou avec Docker Compose :

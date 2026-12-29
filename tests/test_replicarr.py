@@ -436,6 +436,36 @@ class SyncDuplicatesNotificationsCronTests(unittest.TestCase):
                 server.server_close()
                 app.close()
 
+    def test_web_base_path_subpath_support(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data"
+            cfg_file = Path(tmp) / "platforms.json"
+            cfg_file.write_text(CONFIG_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+            env_file = Path(tmp) / ".env"
+            env_file.write_text(f"REPLICARR_DATA_DIR={data_dir}\nURL_BASE=/replicarr/\n", encoding="utf-8")
+
+            app = ReplicarrApp(env_path=env_file, config_path=cfg_file)
+            self.assertEqual(app.get_settings().web_base_path, "/replicarr")
+            server = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(app, base_path_override="/replicarr"))
+            port = server.server_address[1]
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                # HTML accessible sous /replicarr et /replicarr/ et injecte __REPLICARR_BASE__
+                for p in ("/replicarr", "/replicarr/", "/"):
+                    html = urllib.request.urlopen(base + p, timeout=5).read().decode("utf-8")
+                    self.assertIn('window.__REPLICARR_BASE__ = "/replicarr";', html)
+                # API accessible avec ET sans préfixe (compatible reverse-proxy avec ou sans StripPrefix)
+                for p in ("/replicarr/api/status", "/api/status"):
+                    st = json.loads(urllib.request.urlopen(base + p, timeout=5).read().decode("utf-8"))
+                    self.assertEqual(st["app"], "Replicarr")
+                    self.assertEqual(st["version"], __version__)
+            finally:
+                server.shutdown()
+                server.server_close()
+                app.close()
+
     def test_cli_demo_and_backup_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             p = save_item_backup(Path(tmp), "run1", {"Id": "x", "Tags": ["A"]})

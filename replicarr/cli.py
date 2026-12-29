@@ -147,6 +147,7 @@ def build_parser() -> argparse.ArgumentParser:
     web_p = subparsers.add_parser("web", parents=[common], help="Démarre l'interface web de configuration")
     web_p.add_argument("--host", type=str, default=None, help="Adresse d'écoute (défaut: 127.0.0.1)")
     web_p.add_argument("--port", type=int, default=None, help="Port d'écoute (défaut: 8787)")
+    web_p.add_argument("--base-path", type=str, default=None, help="Sous-chemin HTTP (ex: /replicarr)")
 
     sync_p = subparsers.add_parser("sync", parents=[common, override_opts], help="Synchronise les tags streaming (simulation par défaut)")
     sync_p.add_argument("--apply", action="store_true", help="Applique réellement les modifications dans Jellyfin")
@@ -236,7 +237,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     _configure_logging(None if getattr(args, "demo", False) else settings.log_file, verbose=verbose)
 
     if command == "web":
-        serve_web(env_path=env_path, config_path=config_path, host=args.host, port=args.port)
+        serve_web(env_path=env_path, config_path=config_path, host=args.host, port=args.port, base_path=args.base_path)
         return 0
 
     base_config = load_platforms_config(settings.config_path)

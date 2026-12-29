@@ -22,6 +22,7 @@ from replicarr.config import (
     load_platforms_config,
     load_platforms_config_from_dict,
     load_settings,
+    normalize_base_path,
     save_platforms_config,
     save_settings_json,
 )
@@ -427,7 +428,32 @@ class ReplicarrApp:
         return self.get_settings().to_public_dict()
 
 
-def _make_handler(app: ReplicarrApp) -> type[BaseHTTPRequestHandler]:
+def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -> type[BaseHTTPRequestHandler]:
+    def _effective_base_path() -> str:
+        if base_path_override is not None:
+            return normalize_base_path(base_path_override)
+        return normalize_base_path(app.get_settings().web_base_path)
+
+    def _strip_base_path(raw_path: str) -> str:
+        bp = _effective_base_path()
+        if not bp:
+            return raw_path
+        if raw_path == bp:
+            return "/"
+        if raw_path.startswith(bp + "/"):
+            return raw_path[len(bp) :]
+        return raw_path
+
+    def _render_index_html() -> bytes:
+        html = (_UI_DIR / "index.html").read_text(encoding="utf-8")
+        bp = _effective_base_path()
+        inject = f"<script>window.__REPLICARR_BASE__ = {json.dumps(bp)};</script>"
+        if "</head>" in html:
+            html = html.replace("</head>", f"  {inject}\n</head>", 1)
+        else:
+            html = inject + html
+        return html.encode("utf-8")
+
     class ReplicarrHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
             logger.debug("HTTP %s - %s", self.address_string(), format % args)
@@ -500,12 +526,11 @@ def _make_handler(app: ReplicarrApp) -> type[BaseHTTPRequestHandler]:
             if not self._check_auth():
                 return
             parsed = urllib.parse.urlparse(self.path)
-            path = parsed.path
+            path = _strip_base_path(parsed.path)
             qs = urllib.parse.parse_qs(parsed.query)
 
             if path in {"/", "/index.html"}:
-                html = (_UI_DIR / "index.html").read_bytes()
-                self._send_bytes(html, "text/html; charset=utf-8")
+                self._send_bytes(_render_index_html(), "text/html; charset=utf-8")
                 return
 
             if path == "/api/status":
@@ -673,7 +698,7 @@ def _make_handler(app: ReplicarrApp) -> type[BaseHTTPRequestHandler]:
         def do_PUT(self) -> None:
             if not self._check_auth() or not self._check_csrf():
                 return
-            path = urllib.parse.urlparse(self.path).path
+            path = _strip_base_path(urllib.parse.urlparse(self.path).path)
             try:
                 body = self._read_json_body()
             except ValueError as exc:
@@ -703,7 +728,7 @@ def _make_handler(app: ReplicarrApp) -> type[BaseHTTPRequestHandler]:
         def do_POST(self) -> None:
             if not self._check_auth() or not self._check_csrf():
                 return
-            path = urllib.parse.urlparse(self.path).path
+            path = _strip_base_path(urllib.parse.urlparse(self.path).path)
             try:
                 body = self._read_json_body()
             except ValueError as exc:
@@ -817,14 +842,22 @@ def serve_web(
     config_path: Path | None = None,
     host: str | None = None,
     port: int | None = None,
+    base_path: str | None = None,
 ) -> None:
     app = ReplicarrApp(env_path=env_path, config_path=config_path)
     settings = app.get_settings()
     bind_host = host or settings.web_host or DEFAULT_WEB_HOST
     bind_port = port if port is not None else (settings.web_port or DEFAULT_WEB_PORT)
+    effective_base = normalize_base_path(base_path if base_path is not None else settings.web_base_path)
     app.scheduler.start()
-    server = ThreadingHTTPServer((bind_host, bind_port), _make_handler(app))
-    logger.info("Replicarr v%s démarré sur http://%s:%d", __version__, bind_host, bind_port)
+    server = ThreadingHTTPServer((bind_host, bind_port), _make_handler(app, base_path_override=effective_base))
+    logger.info(
+        "Replicarr v%s démarré sur http://%s:%d%s",
+        __version__,
+        bind_host,
+        bind_port,
+        effective_base or "/",
+    )
     if bind_host in {"0.0.0.0", "::"} and not settings.web_password:
         logger.warning(
             "Attention : serveur exposé sur %s sans REPLICARR_WEB_PASSWORD défini.",
