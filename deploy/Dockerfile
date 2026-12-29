@@ -8,7 +8,7 @@
 #   (voir aussi le workflow .github/workflows/ci.yml)
 ARG PYTHON_BASE=python:3.13-slim
 
-FROM python:3.13-slim AS prep
+FROM python:3.15-slim AS prep
 WORKDIR /app
 COPY pyproject.toml ./
 COPY replicarr/ ./replicarr/
