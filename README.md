@@ -1,5 +1,11 @@
 # Replicarr
 
+[![CI, Security & Docker (GHCR)](https://github.com/judzk/replicarr/actions/workflows/ci.yml/badge.svg)](https://github.com/judzk/replicarr/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/judzk/replicarr)](https://github.com/judzk/replicarr/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/judzk/replicarr)](LICENSE)
+[![Python 3.11+ stdlib](https://img.shields.io/badge/python-3.11%2B%20stdlib-blue)](pyproject.toml)
+[![Security Policy](https://img.shields.io/badge/security-Trivy%20%7C%20Nuclei%20%7C%20Dependabot-success)](SECURITY.md)
+
 Outil **libre (MIT)**, **auto-hébergeable** et **sans dépendance externe** (Python 3.11+ stdlib uniquement) pour :
 1. **Tagger automatiquement** les films et séries **Jellyfin** selon leur disponibilité streaming via l'API **TMDB** (**JustWatch**).
 2. **Repérer les doublons Radarr / Sonarr** (lecture seule) avec calcul de l'espace disque potentiellement libérable et export CSV/JSON.
