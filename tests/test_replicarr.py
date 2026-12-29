@@ -78,10 +78,12 @@ class FakeJellyfinBackend:
         self.items = {str(i["Id"]): json.loads(json.dumps(i)) for i in items}
         self.libraries = libraries or []
         self.posts: list[tuple[str, dict[str, Any]]] = []
+        self.auth_headers: list[str] = []
 
     def opener(self, req: Any, timeout: int = 30) -> FakeResponse:
         method = req.get_method()
         url = req.full_url
+        self.auth_headers.append(req.get_header("Authorization") or "")
         if method == "GET" and "/Library/VirtualFolders" in url:
             return FakeResponse(self.libraries)
         if method == "GET" and url.endswith("/Users"):
@@ -261,6 +263,7 @@ class SyncDuplicatesNotificationsCronTests(unittest.TestCase):
             sim = run_sync(jellyfin=jf, tmdb=tmdb, store=store, config=self.cfg, backups_dir=backups, apply=False)
             self.assertEqual(sim.would_update, 1)
             self.assertEqual(backend.posts, [])
+            self.assertTrue(all(h.startswith("MediaBrowser ") and 'Token="k"' in h for h in backend.auth_headers))
 
             app = run_sync(jellyfin=jf, tmdb=tmdb, store=store, config=self.cfg, backups_dir=backups, apply=True)
             self.assertEqual(app.updated, 1)

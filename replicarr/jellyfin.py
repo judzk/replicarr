@@ -87,10 +87,14 @@ class JellyfinClient:
         self._opener = opener
 
     def _headers(self, has_body: bool = False) -> dict[str, str]:
+        safe_token = self._api_key.replace('"', "")
         headers = {
-            "X-Emby-Token": self._api_key,
+            "Authorization": (
+                'MediaBrowser Client="Replicarr", Device="Server", '
+                f'DeviceId="replicarr", Version="0.3.5", Token="{safe_token}"'
+            ),
             "Accept": "application/json",
-            "User-Agent": "Replicarr/0.3",
+            "User-Agent": "Replicarr/0.3.5",
         }
         if has_body:
             headers["Content-Type"] = "application/json"
