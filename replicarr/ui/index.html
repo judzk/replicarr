@@ -6,6 +6,7 @@
   <title>Replicarr — Streaming Tags &amp; Doublons</title>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0b0e14;
       --surface: #121722;
       --surface-2: #181f2e;
@@ -100,7 +101,13 @@
 
     .grid { display: grid; gap: 14px; }
     .grid-2 { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
     .grid-4 { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .svc-count { font-size: 22px; font-weight: 700; margin: 6px 0 2px; }
+    .svc-count.amber { color: var(--amber); }
+    .svc-count.cyan { color: var(--cyan); }
+    .svc-meta { font-size: 12px; color: var(--muted); min-height: 18px; margin-bottom: 12px; }
+    .bar-val { width: 170px; text-align: right; font-size: 12px; color: var(--muted); flex-shrink: 0; }
 
     .card {
       background: var(--surface); border: 1px solid var(--border);
@@ -194,7 +201,7 @@
     .bar-label { width: 130px; font-size: 12.5px; color: var(--text); flex-shrink: 0; }
     .bar-track { flex: 1; height: 10px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
     .bar-fill { height: 100%; background: linear-gradient(90deg, var(--amber), var(--cyan)); border-radius: 999px; }
-    .bar-val { width: 110px; text-align: right; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+    .bar-val { width: 170px; text-align: right; font-size: 12px; color: var(--muted); flex-shrink: 0; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .section-head {
       display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
@@ -254,7 +261,7 @@
         <div class="card">
           <div class="kpi-label">Tags suivis</div>
           <div class="kpi-val amber" id="kpi-tags">0</div>
-          <div class="kpi-sub" id="kpi-items">0 média(s)</div>
+          <div class="kpi-sub" id="kpi-items">0 média(s) suivis</div>
         </div>
         <div class="card">
           <div class="kpi-label">Doublons détectés</div>
@@ -273,27 +280,60 @@
         </div>
       </div>
 
-      <div class="grid grid-2">
+      <div class="section-head" style="margin-top:4px;">
+        <h2>Services</h2>
+        <div class="row">
+          <span class="hint" id="counts-updated"></span>
+          <button class="btn sm" type="button" id="btn-refresh-counts">Actualiser compteurs</button>
+        </div>
+      </div>
+
+      <div class="grid grid-3" style="margin-bottom:14px;">
         <div class="card">
-          <h2>Actions rapides</h2>
-          <p class="sub">La simulation n'écrit rien dans Jellyfin. Chaque application réelle crée d'abord une sauvegarde JSON complète.</p>
-          <div class="row" style="margin-bottom:10px;">
-            <button class="btn cyan grow" id="btn-sync-dry">Simuler sync</button>
-            <button class="btn primary grow" id="btn-sync-apply">Appliquer sync</button>
+          <div class="card-head">
+            <h3>Jellyfin</h3>
+            <span class="tag">Tags</span>
           </div>
-          <div class="row">
-            <button class="btn grow" id="btn-dup-scan">Scanner doublons Radarr/Sonarr</button>
-            <input type="number" id="quick-limit" placeholder="Limite (optionnel)" min="1" style="max-width:160px;" />
+          <div class="svc-count amber" id="cnt-jf-main">—</div>
+          <div class="svc-meta" id="cnt-jf-sub">En attente des compteurs…</div>
+          <div class="row" style="margin-bottom:8px;">
+            <button class="btn cyan sm grow" type="button" id="btn-sync-dry">Simuler sync</button>
+            <button class="btn primary sm grow" type="button" id="btn-sync-apply">Appliquer sync</button>
           </div>
-          <div class="sep"></div>
-          <div id="job-banner" class="hint">Aucune tâche en cours.</div>
+          <input type="number" id="quick-limit" placeholder="Limite optionnelle (ex: 5)" min="1" style="min-height:36px; font-size:12.5px;" />
         </div>
 
         <div class="card">
-          <h2>Répartition par plateforme (doublons)</h2>
-          <p class="sub">Espace disque potentiellement redondant avec vos abonnements streaming.</p>
-          <div id="platform-bars"><span class="hint">Lancez un scan doublons pour afficher la répartition.</span></div>
+          <div class="card-head">
+            <h3>Radarr</h3>
+            <span class="tag amber">Films</span>
+          </div>
+          <div class="svc-count cyan" id="cnt-radarr-main">—</div>
+          <div class="svc-meta" id="cnt-radarr-sub">En attente des compteurs…</div>
+          <div class="svc-meta" id="dup-radarr-sub" style="margin-top:-8px; color:var(--text);">Doublons : —</div>
+          <button class="btn sm grow" style="width:100%;" type="button" id="btn-scan-radarr">Scanner Radarr</button>
         </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Sonarr</h3>
+            <span class="tag">Séries</span>
+          </div>
+          <div class="svc-count cyan" id="cnt-sonarr-main">—</div>
+          <div class="svc-meta" id="cnt-sonarr-sub">En attente des compteurs…</div>
+          <div class="svc-meta" id="dup-sonarr-sub" style="margin-top:-8px; color:var(--text);">Doublons : —</div>
+          <button class="btn sm grow" style="width:100%;" type="button" id="btn-scan-sonarr">Scanner Sonarr</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px; padding:12px 16px;">
+        <div id="job-banner" class="hint">Aucune tâche en cours.</div>
+      </div>
+
+      <div class="card">
+        <h2>Répartition par plateforme (doublons)</h2>
+        <p class="sub">Espace disque potentiellement redondant avec vos abonnements streaming.</p>
+        <div id="platform-bars"><span class="hint">Lancez un scan Radarr ou Sonarr pour afficher la répartition.</span></div>
       </div>
 
       <div class="card" style="margin-top:14px;">
@@ -595,7 +635,7 @@
 
   <footer class="safe-area-bottom">
     <div class="footer-inner">
-      <span id="footer-version">Replicarr v0.3.5 — Licence MIT</span>
+      <span id="footer-version">Replicarr v0.3.6 — Licence MIT</span>
       <span id="footer-attribution">Données de disponibilité streaming fournies par JustWatch via l'API TMDB.</span>
     </div>
   </footer>
@@ -644,6 +684,62 @@
       });
     });
 
+    function formatJobResult(res) {
+      if (!res || typeof res !== "object") return "Terminé.";
+      if (res.kind === "duplicates" || res.duplicates_count !== undefined) {
+        const src = Array.isArray(res.sources) && res.sources.length ? ` (${res.sources.join(", ")})` : "";
+        return `Scan doublons${src} : ${res.duplicates_count} titre(s) — ${res.movies_count ?? 0} film(s), ${res.series_count ?? 0} série(s) — ${res.total_size_human || "0 o"}`;
+      }
+      if (res.total_scanned !== undefined) {
+        const mode = res.dry_run ? "Simulation" : "Appliqué";
+        const chg = res.dry_run ? res.would_update : res.updated;
+        return `${mode} : ${res.total_scanned} scanné(s), ${chg ?? 0} changement(s), ${res.errors ?? 0} erreur(s)`;
+      }
+      return "Terminé.";
+    }
+
+    function renderServiceCounts(counts) {
+      if (!counts) return;
+      if (counts.updated_at) {
+        document.getElementById("counts-updated").textContent = "Maj : " + counts.updated_at.slice(0, 16).replace("T", " ");
+      }
+      const jf = counts.jellyfin;
+      if (jf && jf.ok) {
+        document.getElementById("cnt-jf-main").textContent = `${jf.movies} films · ${jf.series} séries`;
+        document.getElementById("cnt-jf-sub").textContent = `${jf.episodes ?? 0} épisode(s) au total`;
+      } else if (jf && jf.error) {
+        document.getElementById("cnt-jf-main").textContent = "Erreur";
+        document.getElementById("cnt-jf-sub").textContent = jf.error;
+      } else {
+        document.getElementById("cnt-jf-main").textContent = "—";
+        document.getElementById("cnt-jf-sub").textContent = "Jellyfin non configuré";
+      }
+
+      const rd = counts.radarr;
+      if (rd && rd.ok) {
+        document.getElementById("cnt-radarr-main").textContent = `${rd.movies} film(s)`;
+        document.getElementById("cnt-radarr-sub").textContent = `${rd.with_files} sur disque · ${rd.total_size_human}`;
+      } else if (rd && rd.error) {
+        document.getElementById("cnt-radarr-main").textContent = "Erreur";
+        document.getElementById("cnt-radarr-sub").textContent = rd.error;
+      } else {
+        document.getElementById("cnt-radarr-main").textContent = "—";
+        document.getElementById("cnt-radarr-sub").textContent = "Radarr non configuré";
+      }
+
+      const sn = counts.sonarr;
+      if (sn && sn.ok) {
+        document.getElementById("cnt-sonarr-main").textContent = `${sn.series} série(s)`;
+        document.getElementById("cnt-sonarr-sub").textContent = `${sn.with_files} sur disque (${sn.episode_files ?? 0} ép.) · ${sn.total_size_human}`;
+      } else if (sn && sn.error) {
+        document.getElementById("cnt-sonarr-main").textContent = "Erreur";
+        document.getElementById("cnt-sonarr-sub").textContent = sn.error;
+      } else {
+        document.getElementById("cnt-sonarr-main").textContent = "—";
+        document.getElementById("cnt-sonarr-sub").textContent = "Sonarr non configuré";
+      }
+    }
+
     async function loadStatus() {
       const d = await api("/api/status");
       document.getElementById("footer-version").textContent = `${d.app} v${d.version} — Licence MIT`;
@@ -661,24 +757,29 @@
       ).join("");
       document.getElementById("service-pills").innerHTML = pills;
 
+      renderServiceCounts(d.service_counts);
+
       const jb = document.getElementById("job-banner");
       if (d.job.running) {
-        jb.innerHTML = `<span class="tag amber">EN COURS</span> Tâche <strong>${esc(d.job.kind)}</strong> démarrée à ${esc((d.job.started_at || "").slice(11, 19))}...`;
+        jb.innerHTML = `<span class="tag amber">EN COURS</span> Tâche <strong>${esc(d.job.kind)}</strong> démarrée à ${esc((d.job.started_at || "").slice(11, 19))}…`;
         clearTimeout(state.pollTimer);
         state.pollTimer = setTimeout(() => { loadStatus(); loadDuplicates(); }, 2000);
       } else if (d.job.last_error) {
         jb.innerHTML = `<span class="tag red">ERREUR</span> ${esc(d.job.last_error)}`;
       } else if (d.job.last_result) {
-        jb.innerHTML = `<span class="tag green">OK</span> Dernier résultat : ${esc(JSON.stringify(d.job.last_result))}`;
+        jb.innerHTML = `<span class="tag green">OK</span> ${esc(formatJobResult(d.job.last_result))}`;
       } else {
         jb.textContent = "Aucune tâche en cours.";
       }
 
       if (d.duplicates_summary) {
-        document.getElementById("kpi-dups").textContent = d.duplicates_summary.duplicates_count;
-        document.getElementById("kpi-size").textContent = d.duplicates_summary.total_size_human;
-        document.getElementById("kpi-dups-date").textContent = "Maj : " + d.duplicates_summary.updated_at.slice(0, 16).replace("T", " ");
-        renderBars(d.duplicates_summary.by_platform || {});
+        const ds = d.duplicates_summary;
+        document.getElementById("kpi-dups").textContent = ds.duplicates_count;
+        document.getElementById("kpi-size").textContent = ds.total_size_human;
+        document.getElementById("kpi-dups-date").textContent = `${ds.movies_count ?? 0} film(s) · ${ds.series_count ?? 0} série(s)`;
+        document.getElementById("dup-radarr-sub").textContent = `Doublons : ${ds.radarr_dups_count ?? 0} film(s) (${ds.radarr_dups_size_human || "0 o"})`;
+        document.getElementById("dup-sonarr-sub").textContent = `Doublons : ${ds.sonarr_dups_count ?? 0} série(s) (${ds.sonarr_dups_size_human || "0 o"})`;
+        renderBars(ds.by_platform || {});
       }
 
       const tbody = document.getElementById("runs-tbody");
@@ -699,6 +800,7 @@
           </tr>`;
         }).join("");
       }
+      return d;
     }
 
     function renderBars(byPlatform) {
@@ -708,10 +810,14 @@
       const maxBytes = Math.max(...entries.map(([, v]) => v.size_bytes), 1);
       el.innerHTML = entries.map(([name, v]) => {
         const pct = Math.max(4, Math.round((v.size_bytes / maxBytes) * 100));
+        const parts = [];
+        if (v.movies_count) parts.push(`${v.movies_count} film${v.movies_count > 1 ? "s" : ""}`);
+        if (v.series_count) parts.push(`${v.series_count} série${v.series_count > 1 ? "s" : ""}`);
+        const detail = parts.length ? parts.join(" · ") : `${v.count}`;
         return `<div class="bar-row">
           <div class="bar-label">${esc(name)}</div>
           <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-          <div class="bar-val">${esc(v.size_human)} (${v.count})</div>
+          <div class="bar-val">${esc(v.size_human)} · ${esc(detail)}</div>
         </div>`;
       }).join("");
     }
@@ -1092,15 +1198,29 @@
       if (confirm("Appliquer réellement les tags dans Jellyfin (avec sauvegarde JSON avant chaque item) ?")) triggerSync(true);
     });
 
-    async function triggerDupScan() {
+    async function triggerDupScan(sources = ["radarr", "sonarr"]) {
       try {
-        await api("/api/duplicates/scan", { method: "POST", body: { use_cache: true } });
-        toast("Scan des doublons Radarr/Sonarr lancé...");
+        await api("/api/duplicates/scan", { method: "POST", body: { use_cache: true, sources } });
+        const label = sources.length === 1 ? sources[0].toUpperCase() : "Radarr/Sonarr";
+        toast(`Scan des doublons ${label} lancé…`);
         await loadStatus();
       } catch (e) { toast(e.message, true); }
     }
-    document.getElementById("btn-dup-scan").addEventListener("click", triggerDupScan);
-    document.getElementById("btn-dup-rescan").addEventListener("click", triggerDupScan);
+    document.getElementById("btn-scan-radarr").addEventListener("click", () => triggerDupScan(["radarr"]));
+    document.getElementById("btn-scan-sonarr").addEventListener("click", () => triggerDupScan(["sonarr"]));
+    document.getElementById("btn-dup-rescan").addEventListener("click", () => triggerDupScan(["radarr", "sonarr"]));
+
+    async function refreshCounts() {
+      const btn = document.getElementById("btn-refresh-counts");
+      btn.disabled = true;
+      try {
+        const r = await api("/api/services/refresh", { method: "POST", body: {} });
+        renderServiceCounts(r.service_counts);
+        toast("Compteurs mis à jour.");
+      } catch (e) { toast(e.message, true); }
+      finally { btn.disabled = false; }
+    }
+    document.getElementById("btn-refresh-counts").addEventListener("click", refreshCounts);
 
     async function loadLogs() {
       try {
@@ -1113,7 +1233,12 @@
     document.getElementById("btn-refresh-logs").addEventListener("click", loadLogs);
 
     (async function init() {
-      try { await Promise.all([loadStatus(), loadConfig(), loadPlatforms(), loadDuplicates()]); }
+      try {
+        const [st] = await Promise.all([loadStatus(), loadConfig(), loadPlatforms(), loadDuplicates()]);
+        if (st && !st.service_counts && (st.services.jellyfin || st.services.radarr || st.services.sonarr)) {
+          refreshCounts();
+        }
+      }
       catch (e) { toast(e.message, true); }
     })();
   </script>

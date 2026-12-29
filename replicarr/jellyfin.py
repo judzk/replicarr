@@ -131,6 +131,17 @@ class JellyfinClient:
         result = self._request_json("GET", "/System/Info")
         return result if isinstance(result, dict) else {}
 
+    def get_item_counts(self) -> dict[str, int]:
+        """Retourne le nombre de films / séries / épisodes via GET /Items/Counts."""
+        result = self._request_json("GET", "/Items/Counts")
+        if not isinstance(result, dict):
+            return {"movies": 0, "series": 0, "episodes": 0}
+        return {
+            "movies": int(result.get("MovieCount") or 0),
+            "series": int(result.get("SeriesCount") or 0),
+            "episodes": int(result.get("EpisodeCount") or 0),
+        }
+
     def resolve_user_id(self) -> str:
         if self._user_id:
             return self._user_id

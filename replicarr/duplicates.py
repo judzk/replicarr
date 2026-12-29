@@ -87,14 +87,22 @@ class DuplicatesReport:
         stats: dict[str, dict[str, Any]] = {}
         for dup in self.duplicates:
             for plat in dup.platforms:
-                bucket = stats.setdefault(plat, {"count": 0, "size_bytes": 0})
+                bucket = stats.setdefault(
+                    plat, {"count": 0, "movies_count": 0, "series_count": 0, "size_bytes": 0}
+                )
                 bucket["count"] += 1
+                if dup.media_type == "movie":
+                    bucket["movies_count"] += 1
+                elif dup.media_type == "tv":
+                    bucket["series_count"] += 1
                 bucket["size_bytes"] += dup.size_on_disk
         for bucket in stats.values():
             bucket["size_human"] = format_bytes(bucket["size_bytes"])
         return dict(sorted(stats.items(), key=lambda kv: kv[1]["size_bytes"], reverse=True))
 
     def to_dict(self) -> dict[str, Any]:
+        movies_count = sum(1 for d in self.duplicates if d.media_type == "movie")
+        series_count = sum(1 for d in self.duplicates if d.media_type == "tv")
         return {
             "generated_at": self.generated_at,
             "region": self.region,
@@ -103,6 +111,8 @@ class DuplicatesReport:
             "radarr_scanned": self.radarr_scanned,
             "sonarr_scanned": self.sonarr_scanned,
             "duplicates_count": len(self.duplicates),
+            "movies_count": movies_count,
+            "series_count": series_count,
             "total_size_bytes": self.total_size_bytes,
             "total_size_human": format_bytes(self.total_size_bytes),
             "skipped_no_tmdb": self.skipped_no_tmdb,

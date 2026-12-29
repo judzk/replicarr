@@ -50,7 +50,7 @@ from replicarr.tagger import (
     run_sync,
 )
 from replicarr.tmdb import TmdbClient, TmdbError, verify_configured_providers
-from replicarr.web import ReplicarrApp, _make_handler
+from replicarr.web import ReplicarrApp, _make_handler, _merge_duplicates_payload, _summarize_duplicates_snapshot
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = PROJECT_ROOT / "config" / "platforms.json"
@@ -325,6 +325,21 @@ class SyncDuplicatesNotificationsCronTests(unittest.TestCase):
             csv_text = export_duplicates_csv(rep.to_dict())
             self.assertIn("Blade Runner", csv_text)
             self.assertIn("Disney+ FR", csv_text)
+            rep_dict = rep.to_dict()
+            self.assertEqual(rep_dict["movies_count"], 1)
+            self.assertEqual(rep_dict["series_count"], 1)
+            self.assertEqual(rep_dict["by_platform"]["Netflix FR"]["movies_count"], 1)
+            self.assertEqual(rep_dict["by_platform"]["Disney+ FR"]["series_count"], 1)
+
+            # Fusion partielle : scanner seulement sonarr conserve radarr
+            sonarr_only = {"duplicates": [d for d in rep_dict["duplicates"] if d["source"] == "sonarr"], "sonarr_scanned": 1, "radarr_scanned": 0}
+            merged = _merge_duplicates_payload(rep_dict, sonarr_only, {"sonarr"})
+            self.assertEqual(merged["duplicates_count"], 2)
+            self.assertEqual(merged["movies_count"], 1)
+            self.assertEqual(merged["series_count"], 1)
+            summary = _summarize_duplicates_snapshot({"updated_at": "2026-12-29T19:00:00Z", "payload": merged})
+            self.assertEqual(summary["radarr_dups_count"], 1)  # type: ignore[index]
+            self.assertEqual(summary["sonarr_dups_count"], 1)  # type: ignore[index]
 
     def test_notifications_all_channels(self) -> None:
         sent: list[tuple[str, str, dict[str, str], bytes]] = []

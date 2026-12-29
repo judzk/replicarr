@@ -26,7 +26,7 @@ from replicarr.config import (
     save_platforms_config,
     save_settings_json,
 )
-from replicarr.duplicates import build_duplicates_report, export_duplicates_csv
+from replicarr.duplicates import build_duplicates_report, export_duplicates_csv, format_bytes
 from replicarr.jellyfin import JellyfinClient, JellyfinError
 from replicarr.notifications import (
     NotificationError,
@@ -87,6 +87,101 @@ def _tail_log_file(path: Path, lines: int = 120) -> list[str]:
         for line in f:
             buf.append(line.rstrip("\n"))
     return list(buf)
+
+
+def _summarize_duplicates_snapshot(dup_snap: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not dup_snap:
+        return None
+    payload = dup_snap.get("payload") or {}
+    dups = payload.get("duplicates") or []
+    movies_count = 0
+    series_count = 0
+    radarr_size = 0
+    sonarr_size = 0
+    by_platform: dict[str, dict[str, Any]] = {}
+    for d in dups:
+        mtype = d.get("media_type")
+        size = int(d.get("size_on_disk") or 0)
+        src = d.get("source")
+        if mtype == "movie" or src == "radarr":
+            movies_count += 1
+            radarr_size += size
+        elif mtype == "tv" or src == "sonarr":
+            series_count += 1
+            sonarr_size += size
+        for plat in d.get("platforms") or []:
+            bucket = by_platform.setdefault(
+                plat, {"count": 0, "movies_count": 0, "series_count": 0, "size_bytes": 0}
+            )
+            bucket["count"] += 1
+            if mtype == "movie" or src == "radarr":
+                bucket["movies_count"] += 1
+            elif mtype == "tv" or src == "sonarr":
+                bucket["series_count"] += 1
+            bucket["size_bytes"] += size
+    for b in by_platform.values():
+        b["size_human"] = format_bytes(b["size_bytes"])
+    sorted_platforms = dict(sorted(by_platform.items(), key=lambda kv: kv[1]["size_bytes"], reverse=True))
+    return {
+        "updated_at": dup_snap["updated_at"],
+        "duplicates_count": len(dups),
+        "movies_count": movies_count,
+        "series_count": series_count,
+        "radarr_dups_count": movies_count,
+        "radarr_dups_size_human": format_bytes(radarr_size),
+        "sonarr_dups_count": series_count,
+        "sonarr_dups_size_human": format_bytes(sonarr_size),
+        "total_size_human": format_bytes(radarr_size + sonarr_size),
+        "by_platform": sorted_platforms,
+    }
+
+
+def _merge_duplicates_payload(
+    existing_payload: dict[str, Any] | None,
+    new_payload: dict[str, Any],
+    scanned_sources: set[str],
+) -> dict[str, Any]:
+    """Fusionne un scan partiel (Radarr seul ou Sonarr seul) avec le snapshot existant."""
+    kept: list[dict[str, Any]] = []
+    if existing_payload and scanned_sources != {"radarr", "sonarr"}:
+        for d in existing_payload.get("duplicates") or []:
+            if d.get("source") not in scanned_sources:
+                kept.append(d)
+    merged_dups = kept + list(new_payload.get("duplicates") or [])
+    merged_dups.sort(key=lambda d: (-int(d.get("size_on_disk") or 0), str(d.get("title") or "").lower()))
+
+    total_bytes = sum(int(d.get("size_on_disk") or 0) for d in merged_dups)
+    movies_count = sum(1 for d in merged_dups if d.get("media_type") == "movie" or d.get("source") == "radarr")
+    series_count = sum(1 for d in merged_dups if d.get("media_type") == "tv" or d.get("source") == "sonarr")
+    by_platform: dict[str, dict[str, Any]] = {}
+    for d in merged_dups:
+        size = int(d.get("size_on_disk") or 0)
+        is_movie = d.get("media_type") == "movie" or d.get("source") == "radarr"
+        for plat in d.get("platforms") or []:
+            b = by_platform.setdefault(plat, {"count": 0, "movies_count": 0, "series_count": 0, "size_bytes": 0})
+            b["count"] += 1
+            b["movies_count" if is_movie else "series_count"] += 1
+            b["size_bytes"] += size
+    for b in by_platform.values():
+        b["size_human"] = format_bytes(b["size_bytes"])
+
+    out = dict(new_payload)
+    if existing_payload and "radarr" not in scanned_sources:
+        out["radarr_scanned"] = existing_payload.get("radarr_scanned", 0)
+    if existing_payload and "sonarr" not in scanned_sources:
+        out["sonarr_scanned"] = existing_payload.get("sonarr_scanned", 0)
+    out.update(
+        {
+            "duplicates": merged_dups,
+            "duplicates_count": len(merged_dups),
+            "movies_count": movies_count,
+            "series_count": series_count,
+            "total_size_bytes": total_bytes,
+            "total_size_human": format_bytes(total_bytes),
+            "by_platform": dict(sorted(by_platform.items(), key=lambda kv: kv[1]["size_bytes"], reverse=True)),
+        }
+    )
+    return out
 
 
 class ReplicarrApp:
@@ -267,17 +362,85 @@ class ReplicarrApp:
         threading.Thread(target=worker, name="replicarr-sync-job", daemon=True).start()
         return True
 
-    def start_duplicates_job(self, *, use_cache: bool = True, notify: bool = False) -> bool:
+    def refresh_service_counts(self) -> dict[str, Any]:
+        """Récupère en lecture seule le nombre de films/séries de Jellyfin, Radarr et Sonarr."""
+        settings = self.get_settings()
+        result: dict[str, Any] = {
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "jellyfin": None,
+            "radarr": None,
+            "sonarr": None,
+        }
+        if settings.has_jellyfin_credentials:
+            try:
+                counts = JellyfinClient(
+                    settings.jellyfin_url,
+                    settings.jellyfin_api_key,
+                    user_id=settings.jellyfin_user_id,
+                    timeout=settings.http_timeout,
+                ).get_item_counts()
+                result["jellyfin"] = {"ok": True, **counts}
+            except JellyfinError as exc:
+                result["jellyfin"] = {"ok": False, "error": str(exc)}
+        if settings.has_radarr_credentials:
+            try:
+                movies = RadarrClient(
+                    settings.radarr_url, settings.radarr_api_key, timeout=settings.http_timeout
+                ).get_movies()
+                with_files = [m for m in movies if m.has_file]
+                total_size = sum(m.size_on_disk for m in with_files)
+                result["radarr"] = {
+                    "ok": True,
+                    "movies": len(movies),
+                    "with_files": len(with_files),
+                    "total_size_bytes": total_size,
+                    "total_size_human": format_bytes(total_size),
+                }
+            except ArrError as exc:
+                result["radarr"] = {"ok": False, "error": str(exc)}
+        if settings.has_sonarr_credentials:
+            try:
+                series = SonarrClient(
+                    settings.sonarr_url, settings.sonarr_api_key, timeout=settings.http_timeout
+                ).get_series()
+                with_files = [s for s in series if s.has_file]
+                total_size = sum(s.size_on_disk for s in with_files)
+                ep_files = sum(int(s.episode_file_count or 0) for s in series)
+                result["sonarr"] = {
+                    "ok": True,
+                    "series": len(series),
+                    "with_files": len(with_files),
+                    "episode_files": ep_files,
+                    "total_size_bytes": total_size,
+                    "total_size_human": format_bytes(total_size),
+                }
+            except ArrError as exc:
+                result["sonarr"] = {"ok": False, "error": str(exc)}
+        self.store.save_snapshot("service_counts", result)
+        return result
+
+    def start_duplicates_job(
+        self,
+        *,
+        use_cache: bool = True,
+        notify: bool = False,
+        sources: tuple[str, ...] = ("radarr", "sonarr"),
+    ) -> bool:
         if not self._job_lock.acquire(blocking=False):
             return False
+        selected = {s.lower() for s in sources if s.lower() in {"radarr", "sonarr"}}
+        if not selected:
+            self._job_lock.release()
+            raise ValueError("Aucune source valide (radarr ou sonarr).")
 
         def worker() -> None:
             started = datetime.now(timezone.utc).isoformat()
+            kind = "duplicates" if selected == {"radarr", "sonarr"} else f"duplicates:{','.join(sorted(selected))}"
             with self._lock:
                 self.job_state.update(
                     {
                         "running": True,
-                        "kind": "duplicates",
+                        "kind": kind,
                         "started_at": started,
                         "finished_at": None,
                         "last_error": None,
@@ -288,8 +451,18 @@ class ReplicarrApp:
                 cfg = self.get_effective_platforms_config(settings)
                 if not settings.has_tmdb_credentials:
                     raise RuntimeError("Clé API TMDB manquante.")
-                if not settings.has_radarr_credentials and not settings.has_sonarr_credentials:
-                    raise RuntimeError("Configurez au moins Radarr ou Sonarr pour scanner les doublons.")
+                radarr = (
+                    RadarrClient(settings.radarr_url, settings.radarr_api_key, timeout=settings.http_timeout)
+                    if "radarr" in selected and settings.has_radarr_credentials
+                    else None
+                )
+                sonarr = (
+                    SonarrClient(settings.sonarr_url, settings.sonarr_api_key, timeout=settings.http_timeout)
+                    if "sonarr" in selected and settings.has_sonarr_credentials
+                    else None
+                )
+                if radarr is None and sonarr is None:
+                    raise RuntimeError(f"Service non configuré : {', '.join(sorted(selected))}.")
                 tmdb = TmdbClient(
                     api_key=settings.tmdb_api_key,
                     read_access_token=settings.tmdb_read_access_token,
@@ -301,16 +474,6 @@ class ReplicarrApp:
                     max_retries=settings.max_retries,
                     store=self.store,
                 )
-                radarr = (
-                    RadarrClient(settings.radarr_url, settings.radarr_api_key, timeout=settings.http_timeout)
-                    if settings.has_radarr_credentials
-                    else None
-                )
-                sonarr = (
-                    SonarrClient(settings.sonarr_url, settings.sonarr_api_key, timeout=settings.http_timeout)
-                    if settings.has_sonarr_credentials
-                    else None
-                )
                 rep = build_duplicates_report(
                     config=cfg,
                     tmdb=tmdb,
@@ -318,8 +481,17 @@ class ReplicarrApp:
                     sonarr=sonarr,
                     use_cache=use_cache,
                 )
-                payload = rep.to_dict()
+                prev_snap = self.store.get_snapshot("duplicates")
+                payload = _merge_duplicates_payload(
+                    prev_snap["payload"] if prev_snap else None,
+                    rep.to_dict(),
+                    selected,
+                )
                 self.store.save_snapshot("duplicates", payload)
+                try:
+                    self.refresh_service_counts()
+                except Exception:
+                    pass
                 if notify and payload.get("duplicates_count", 0) > 0:
                     dispatch_notification(
                         settings.notifications,
@@ -333,7 +505,11 @@ class ReplicarrApp:
                             "running": False,
                             "finished_at": datetime.now(timezone.utc).isoformat(),
                             "last_result": {
+                                "kind": "duplicates",
+                                "sources": sorted(selected),
                                 "duplicates_count": payload["duplicates_count"],
+                                "movies_count": payload["movies_count"],
+                                "series_count": payload["series_count"],
                                 "total_size_human": payload["total_size_human"],
                             },
                         }
@@ -549,6 +725,7 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                 stats = app.store.get_stats()
                 runs = app.store.get_recent_runs(limit=15)
                 dup_snap = app.store.get_snapshot("duplicates")
+                counts_snap = app.store.get_snapshot("service_counts")
                 backup_runs = (
                     sorted((p.name for p in settings.backups_dir.iterdir() if p.is_dir()), reverse=True)
                     if settings.backups_dir.is_dir()
@@ -569,6 +746,7 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                             "radarr": settings.has_radarr_credentials,
                             "sonarr": settings.has_sonarr_credentials,
                         },
+                        "service_counts": counts_snap["payload"] if counts_snap else None,
                         "schedule": {
                             **settings.schedule.to_dict(),
                             "next_run": app.scheduler.next_run_iso(),
@@ -577,16 +755,7 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                         "stats": stats,
                         "backup_runs_count": len(backup_runs),
                         "recent_runs": runs,
-                        "duplicates_summary": (
-                            {
-                                "updated_at": dup_snap["updated_at"],
-                                "duplicates_count": dup_snap["payload"].get("duplicates_count", 0),
-                                "total_size_human": dup_snap["payload"].get("total_size_human", "0 o"),
-                                "by_platform": dup_snap["payload"].get("by_platform", {}),
-                            }
-                            if dup_snap
-                            else None
-                        ),
+                        "duplicates_summary": _summarize_duplicates_snapshot(dup_snap),
                     }
                 )
                 return
@@ -768,14 +937,30 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                 self._send_json({"ok": True, "started": True}, status=202)
                 return
 
+            if path == "/api/services/refresh":
+                counts = app.refresh_service_counts()
+                self._send_json({"ok": True, "service_counts": counts})
+                return
+
             if path == "/api/duplicates/scan":
                 use_cache = bool(body.get("use_cache", True))
                 notify = bool(body.get("notify", False))
-                started = app.start_duplicates_job(use_cache=use_cache, notify=notify)
+                raw_sources = body.get("sources")
+                if isinstance(raw_sources, list) and raw_sources:
+                    sources = tuple(str(s).strip().lower() for s in raw_sources)
+                elif isinstance(body.get("source"), str) and body["source"].strip():
+                    sources = (body["source"].strip().lower(),)
+                else:
+                    sources = ("radarr", "sonarr")
+                try:
+                    started = app.start_duplicates_job(use_cache=use_cache, notify=notify, sources=sources)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=400)
+                    return
                 if not started:
                     self._send_json({"error": "Une tâche est déjà en cours."}, status=409)
                     return
-                self._send_json({"ok": True, "started": True}, status=202)
+                self._send_json({"ok": True, "started": True, "sources": list(sources)}, status=202)
                 return
 
             if path == "/api/test/service":
