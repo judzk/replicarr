@@ -16,6 +16,14 @@ Outil **libre (MIT)**, **auto-hébergeable** et **sans dépendance externe** (Py
 
 ---
 
+## Aperçu
+
+![Aperçu Replicarr — cartes par service et répartition des doublons](docs/screenshots/overview.png)
+
+![Doublons Radarr / Sonarr — espace disque potentiellement libérable](docs/screenshots/duplicates.jpg)
+
+---
+
 ## Démarrage rapide (interface web)
 
 ```bash
@@ -25,13 +33,17 @@ python3 -m replicarr web
 python3 -m replicarr web --base-path /replicarr
 ```
 
-Ou avec Docker Compose (fonctionne même sans `.env` préalable) :
+Ou avec Docker Compose (fonctionne même sans `.env` préalable ; image durcie non-root `65532:65532`, `read_only: true`, `cap_drop: ALL`, `HEALTHCHECK`) :
 
 ```bash
 docker compose up -d
 # Ouvrir http://127.0.0.1:8787
 # Optionnel : copier .env.example en .env pour définir REPLICARR_WEB_PASSWORD, TZ, etc.
+# Option Docker Hardened Image (DHI, après `docker login dhi.io`) :
+PYTHON_BASE=dhi.io/python:3.13 docker compose up -d --build
 ```
+
+Modèle Cosmos Cloud générique : [deploy/cosmos-compose.example.json](deploy/cosmos-compose.example.json).
 
 L'interface web permet de déclarer et tester **TMDB**, **Jellyfin**, **Radarr** et **Sonarr**, d'éditer les plateformes (et de découvrir les vrais `provider_id` de n'importe quel pays via TMDB), de gérer la **planification cron** (désactivée par défaut) et la stack de **notifications** (**ntfy**, **Discord**, **Gotify**, **Telegram**, **Webhook**).
 
@@ -80,6 +92,7 @@ python3 -m replicarr restore --backup data/backups/<run_id>/<item_id>.json
 ## Architecture & Tests
 
 - Architecture interne : [replicarr/README.md](replicarr/README.md)
+- Changelog : [CHANGELOG.md](CHANGELOG.md) · Sécurité : [SECURITY.md](SECURITY.md)
 - Exemples de config : [config/platforms.json](config/platforms.json) (FR) et [config/platforms.example.json](config/platforms.example.json) (générique)
 - Exemples de déploiement / cron externe (désactivés par défaut) : [deploy/](deploy/)
 

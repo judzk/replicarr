@@ -1,0 +1,61 @@
+{
+  "minVersion": "0.14.0",
+  "services": {
+    "replicarr": {
+      "image": "ghcr.io/judzk/replicarr:latest",
+      "container_name": "replicarr",
+      "restart": "unless-stopped",
+      "ports": [
+        "8787:8787"
+      ],
+      "environment": [
+        "REPLICARR_HOST=0.0.0.0",
+        "REPLICARR_PORT=8787",
+        "REPLICARR_BASE_PATH=/replicarr",
+        "URL_BASE=/replicarr",
+        "REPLICARR_CONFIG=/app/config/platforms.json",
+        "REPLICARR_DATA_DIR=/app/data",
+        "REPLICARR_LOG_FILE=/app/data/replicarr.log",
+        "TZ=UTC"
+      ],
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "replicarr_data",
+          "target": "/app/data"
+        }
+      ],
+      "networks": {
+        "cosmos-replicarr-default": {}
+      },
+      "routes": [
+        {
+          "name": "Replicarr",
+          "description": "Jellyfin streaming tags & Radarr/Sonarr duplicate tracker (TMDB / JustWatch)",
+          "useHost": true,
+          "host": "example.com",
+          "usePathPrefix": true,
+          "pathPrefix": "/replicarr",
+          "stripPathPrefix": false,
+          "authEnabled": true,
+          "target": "http://replicarr:8787",
+          "mode": "SERVAPP",
+          "Timeout": 14400000,
+          "ThrottlePerMinute": 12000,
+          "BlockCommonBots": true,
+          "SmartShield": {
+            "Enabled": true
+          }
+        }
+      ]
+    }
+  },
+  "networks": {
+    "cosmos-replicarr-default": {
+      "driver": "bridge"
+    }
+  },
+  "volumes": {
+    "replicarr_data": {}
+  }
+}

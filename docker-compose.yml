@@ -1,20 +1,33 @@
-# Replicarr — Docker Compose prêt à l'emploi
+# Replicarr — Docker Compose prêt à l'emploi (durci : non-root, read-only, cap_drop ALL)
 #
 # Démarrage rapide (fonctionne même sans créer de fichier .env au préalable) :
 #   docker compose up -d
 #   puis ouvrir http://127.0.0.1:8787
+#
+# Build local avec Docker Hardened Image (DHI, nécessite `docker login dhi.io`) :
+#   PYTHON_BASE=dhi.io/python:3.13 docker compose up -d --build
 #
 # Recommandation sécurité : si vous exposez hors localhost (REPLICARR_BIND_IP=0.0.0.0),
 # définissez REPLICARR_WEB_PASSWORD dans un fichier .env (voir .env.example).
 
 services:
   replicarr:
+    image: ${REPLICARR_IMAGE:-ghcr.io/judzk/replicarr:latest}
     build:
       context: .
       dockerfile: deploy/Dockerfile
-    image: replicarr:local
+      args:
+        PYTHON_BASE: ${PYTHON_BASE:-python:3.13-slim}
     container_name: replicarr
     restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
     ports:
       - "${REPLICARR_BIND_IP:-127.0.0.1}:${REPLICARR_PORT:-8787}:8787"
     env_file:
@@ -30,6 +43,24 @@ services:
       - REPLICARR_LOG_FILE=/app/data/replicarr.log
     volumes:
       - replicarr_data:/app/data
+    # Décommentez pour joindre directement vos conteneurs Jellyfin / Radarr / Sonarr
+    # (utile si chaque service est isolé sur son propre réseau Docker / Cosmos) :
+    # networks:
+    #   - default
+    #   - jellyfin_net
+    #   - radarr_net
+    #   - sonarr_net
 
 volumes:
   replicarr_data:
+
+# networks:
+#   jellyfin_net:
+#     external: true
+#     name: cosmos-Jellyfin-default
+#   radarr_net:
+#     external: true
+#     name: cosmos-Radarr-default
+#   sonarr_net:
+#     external: true
+#     name: cosmos-Sonarr-default
