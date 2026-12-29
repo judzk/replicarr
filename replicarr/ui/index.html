@@ -296,6 +296,7 @@
           </div>
           <div class="svc-count amber" id="cnt-jf-main">—</div>
           <div class="svc-meta" id="cnt-jf-sub">En attente des compteurs…</div>
+          <div class="hint" id="scan-jf-at" style="margin:-6px 0 10px;">Dernier scan : jamais</div>
           <div class="row" style="margin-bottom:8px;">
             <button class="btn cyan sm grow" type="button" id="btn-sync-dry">Simuler sync</button>
             <button class="btn primary sm grow" type="button" id="btn-sync-apply">Appliquer sync</button>
@@ -311,6 +312,7 @@
           <div class="svc-count cyan" id="cnt-radarr-main">—</div>
           <div class="svc-meta" id="cnt-radarr-sub">En attente des compteurs…</div>
           <div class="svc-meta" id="dup-radarr-sub" style="margin-top:-8px; color:var(--text);">Doublons : —</div>
+          <div class="hint" id="scan-radarr-at" style="margin:-6px 0 10px;">Dernier scan : jamais</div>
           <button class="btn sm grow" style="width:100%;" type="button" id="btn-scan-radarr">Scanner Radarr</button>
         </div>
 
@@ -322,6 +324,7 @@
           <div class="svc-count cyan" id="cnt-sonarr-main">—</div>
           <div class="svc-meta" id="cnt-sonarr-sub">En attente des compteurs…</div>
           <div class="svc-meta" id="dup-sonarr-sub" style="margin-top:-8px; color:var(--text);">Doublons : —</div>
+          <div class="hint" id="scan-sonarr-at" style="margin:-6px 0 10px;">Dernier scan : jamais</div>
           <button class="btn sm grow" style="width:100%;" type="button" id="btn-scan-sonarr">Scanner Sonarr</button>
         </div>
       </div>
@@ -635,7 +638,7 @@
 
   <footer class="safe-area-bottom">
     <div class="footer-inner">
-      <span id="footer-version">Replicarr v0.3.6 — Licence MIT</span>
+      <span id="footer-version">Replicarr v0.3.7 — Licence MIT</span>
       <span id="footer-attribution">Données de disponibilité streaming fournies par JustWatch via l'API TMDB.</span>
     </div>
   </footer>
@@ -698,6 +701,13 @@
       return "Terminé.";
     }
 
+    function fmtDate(iso) {
+      if (!iso) return "jamais";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso).slice(0, 16).replace("T", " ");
+      return d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
     function renderServiceCounts(counts) {
       if (!counts) return;
       if (counts.updated_at) {
@@ -758,6 +768,10 @@
       document.getElementById("service-pills").innerHTML = pills;
 
       renderServiceCounts(d.service_counts);
+      const scans = d.service_last_scans || {};
+      document.getElementById("scan-jf-at").textContent = "Dernier scan : " + fmtDate(scans.jellyfin);
+      document.getElementById("scan-radarr-at").textContent = "Dernier scan : " + fmtDate(scans.radarr);
+      document.getElementById("scan-sonarr-at").textContent = "Dernier scan : " + fmtDate(scans.sonarr);
 
       const jb = document.getElementById("job-banner");
       if (d.job.running) {
@@ -788,14 +802,17 @@
       } else {
         tbody.innerHTML = d.recent_runs.map(r => {
           const s = r.summary || {};
-          const chg = r.dry_run ? s.would_update : s.updated;
+          const isDup = s.kind === "duplicates" || String(r.trigger || "").startsWith("scan:");
+          const badgeClass = isDup ? "" : (r.dry_run ? "" : "amber");
+          const badgeLabel = isDup ? "Scan doublons" : (r.dry_run ? "Simulation" : "Appliqué");
+          const chg = isDup ? `${s.duplicates_count ?? 0} doublon(s)` : (r.dry_run ? (s.would_update ?? 0) : (s.updated ?? 0));
           return `<tr>
-            <td class="mono">${esc(r.started_at.slice(0, 16).replace("T", " "))}</td>
+            <td class="mono">${esc(fmtDate(r.started_at))}</td>
             <td>${esc(r.trigger)}</td>
-            <td><span class="tag ${r.dry_run ? "" : "amber"}">${r.dry_run ? "Simulation" : "Appliqué"}</span></td>
+            <td><span class="tag ${badgeClass}">${badgeLabel}</span></td>
             <td>${esc(r.region)}</td>
             <td>${s.total_scanned ?? 0}</td>
-            <td>${chg ?? 0}</td>
+            <td>${esc(chg)}</td>
             <td>${s.errors ?? 0}</td>
           </tr>`;
         }).join("");

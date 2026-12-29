@@ -227,6 +227,33 @@ class ReplicarrApp:
             exclude_libraries=s.exclude_libraries_override or None,
         )
 
+    def _record_service_last_scan(self, services: tuple[str, ...], ts_iso: str | None = None) -> None:
+        ts = ts_iso or datetime.now(timezone.utc).isoformat()
+        snap = self.store.get_snapshot("service_last_scans")
+        data = dict(snap["payload"]) if snap and isinstance(snap.get("payload"), dict) else {}
+        for svc in services:
+            data[svc] = ts
+        self.store.save_snapshot("service_last_scans", data)
+
+    def _get_service_last_scans(self, dup_snap: dict[str, Any] | None, recent_runs: list[dict[str, Any]]) -> dict[str, str | None]:
+        snap = self.store.get_snapshot("service_last_scans")
+        stored = dict(snap["payload"]) if snap and isinstance(snap.get("payload"), dict) else {}
+        jf_ts = stored.get("jellyfin")
+        if not jf_ts:
+            for r in recent_runs:
+                if not str(r.get("trigger", "")).endswith(("radarr", "sonarr")) and r.get("summary", {}).get("kind") != "duplicates":
+                    jf_ts = r.get("started_at")
+                    break
+        rd_ts = stored.get("radarr")
+        sn_ts = stored.get("sonarr")
+        if dup_snap:
+            d_payload = dup_snap.get("payload") or {}
+            if not rd_ts and int(d_payload.get("radarr_scanned") or 0) > 0:
+                rd_ts = dup_snap.get("updated_at")
+            if not sn_ts and int(d_payload.get("sonarr_scanned") or 0) > 0:
+                sn_ts = dup_snap.get("updated_at")
+        return {"jellyfin": jf_ts, "radarr": rd_ts, "sonarr": sn_ts}
+
     def _run_scheduled_job(self) -> None:
         settings = self.get_settings()
         sched = settings.schedule
@@ -294,6 +321,7 @@ class ReplicarrApp:
                     trigger=trigger,
                 )
                 summary = report.to_summary_dict()
+                self._record_service_last_scan(("jellyfin",))
                 dup_dict: dict[str, Any] | None = None
                 if refresh_duplicates and (settings.has_radarr_credentials or settings.has_sonarr_credentials):
                     radarr = (
@@ -488,6 +516,28 @@ class ReplicarrApp:
                     selected,
                 )
                 self.store.save_snapshot("duplicates", payload)
+                self._record_service_last_scan(tuple(sorted(selected)))
+                run_id = datetime.now(timezone.utc).strftime("dup_%Y%m%dT%H%M%S_%fZ")
+                scanned_count = (
+                    (int(rep.radarr_scanned) if "radarr" in selected else 0)
+                    + (int(rep.sonarr_scanned) if "sonarr" in selected else 0)
+                )
+                self.store.record_run(
+                    run_id,
+                    trigger=f"scan:{'+'.join(sorted(selected))}",
+                    dry_run=True,
+                    region=cfg.region,
+                    summary={
+                        "kind": "duplicates",
+                        "sources": sorted(selected),
+                        "total_scanned": scanned_count,
+                        "duplicates_count": len(rep.duplicates),
+                        "movies_count": sum(1 for d in rep.duplicates if d.media_type == "movie"),
+                        "series_count": sum(1 for d in rep.duplicates if d.media_type == "tv"),
+                        "total_size_human": format_bytes(sum(d.size_on_disk for d in rep.duplicates)),
+                        "errors": len(rep.errors),
+                    },
+                )
                 try:
                     self.refresh_service_counts()
                 except Exception:
@@ -726,6 +776,31 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                 runs = app.store.get_recent_runs(limit=15)
                 dup_snap = app.store.get_snapshot("duplicates")
                 counts_snap = app.store.get_snapshot("service_counts")
+                # Fallback rétrocompatible : affiche le dernier scan doublons si runs_history est encore vide
+                if not runs and dup_snap:
+                    dp = dup_snap.get("payload") or {}
+                    sources = []
+                    if int(dp.get("radarr_scanned") or 0) > 0:
+                        sources.append("radarr")
+                    if int(dp.get("sonarr_scanned") or 0) > 0:
+                        sources.append("sonarr")
+                    if sources:
+                        runs = [
+                            {
+                                "run_id": "legacy_duplicates",
+                                "started_at": dup_snap["updated_at"],
+                                "trigger": f"scan:{'+'.join(sources)}",
+                                "dry_run": True,
+                                "region": dp.get("region", cfg.region),
+                                "summary": {
+                                    "kind": "duplicates",
+                                    "sources": sources,
+                                    "total_scanned": int(dp.get("radarr_scanned") or 0) + int(dp.get("sonarr_scanned") or 0),
+                                    "duplicates_count": int(dp.get("duplicates_count") or len(dp.get("duplicates") or [])),
+                                    "errors": len(dp.get("errors") or []),
+                                },
+                            }
+                        ]
                 backup_runs = (
                     sorted((p.name for p in settings.backups_dir.iterdir() if p.is_dir()), reverse=True)
                     if settings.backups_dir.is_dir()
@@ -747,6 +822,7 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                             "sonarr": settings.has_sonarr_credentials,
                         },
                         "service_counts": counts_snap["payload"] if counts_snap else None,
+                        "service_last_scans": app._get_service_last_scans(dup_snap, runs),
                         "schedule": {
                             **settings.schedule.to_dict(),
                             "next_run": app.scheduler.next_run_iso(),
