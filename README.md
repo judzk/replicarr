@@ -80,7 +80,6 @@ python3 -m replicarr restore --backup data/backups/<run_id>/<item_id>.json
 ## Architecture & Tests
 
 - Architecture interne : [replicarr/README.md](replicarr/README.md)
-- Plan initial : [docs/PLAN.md](docs/PLAN.md)
 - Exemples de config : [config/platforms.json](config/platforms.json) (FR) et [config/platforms.example.json](config/platforms.example.json) (générique)
 - Exemples de déploiement / cron externe (désactivés par défaut) : [deploy/](deploy/)
 
