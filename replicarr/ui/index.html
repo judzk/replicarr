@@ -489,7 +489,11 @@
       </div>
       <div class="card">
         <h3>TMDB <span class="tag amber">Obligatoire</span></h3>
-        <p class="sub">Les secrets enregistrés ne sont jamais renvoyés en clair. Laissez le champ vide pour conserver la clé existante.</p>
+        <p class="sub">
+          Clé gratuite sur <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);">themoviedb.org/settings/api</a>
+          (<a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener noreferrer" style="color:var(--muted);">créer un compte</a> si besoin).
+          Les secrets enregistrés ne sont jamais renvoyés en clair. Laissez le champ vide pour conserver la clé existante.
+        </p>
         <div class="grid grid-2">
           <label class="field">Clé API TMDB v3 <span class="hint" id="tmdb-key-hint"></span><input type="password" id="cfg-tmdb-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
           <label class="field">Jeton lecture TMDB v4 (optionnel) <span class="hint" id="tmdb-tok-hint"></span><input type="password" id="cfg-tmdb-tok" placeholder="Optionnel" autocomplete="off" /></label>
@@ -512,6 +516,7 @@
       <div class="grid grid-2">
         <div class="card">
           <h3>Jellyfin <span class="tag">Tags</span></h3>
+          <p class="sub" style="margin-bottom:10px;">Clé dans <em>Tableau de bord → Avancé → Clés API</em>.</p>
           <label class="field">URL Jellyfin <span class="hint" id="jf-url-lock"></span><input type="text" inputmode="url" id="cfg-jf-url" placeholder="https://jellyfin.example.com" /></label>
           <label class="field">Clé API Jellyfin <span class="hint" id="jf-key-hint"></span><input type="password" id="cfg-jf-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
           <label class="field">USER_ID (optionnel — auto si vide)<input type="text" id="cfg-jf-user" /></label>
@@ -534,6 +539,7 @@
       <div class="grid grid-2">
         <div class="card">
           <h3>Radarr <span class="tag">Films</span></h3>
+          <p class="sub" style="margin-bottom:10px;">Clé dans <em>Paramètres → Général → Sécurité</em>.</p>
           <label class="field">URL Radarr <span class="hint" id="radarr-url-lock"></span><input type="text" inputmode="url" id="cfg-radarr-url" placeholder="http://Radarr:7878" /></label>
           <label class="field">Clé API Radarr <span class="hint" id="radarr-key-hint"></span><input type="password" id="cfg-radarr-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
           <div class="row">
@@ -544,6 +550,7 @@
 
         <div class="card">
           <h3>Sonarr <span class="tag">Séries</span></h3>
+          <p class="sub" style="margin-bottom:10px;">Clé dans <em>Paramètres → Général → Sécurité</em>.</p>
           <label class="field">URL Sonarr <span class="hint" id="sonarr-url-lock"></span><input type="text" inputmode="url" id="cfg-sonarr-url" placeholder="http://Sonarr:8989" /></label>
           <label class="field">Clé API Sonarr <span class="hint" id="sonarr-key-hint"></span><input type="password" id="cfg-sonarr-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
           <div class="row">
@@ -573,7 +580,7 @@
 
   <footer class="safe-area-bottom">
     <div class="footer-inner">
-      <span id="footer-version">Replicarr v0.3.2 — Licence MIT</span>
+      <span id="footer-version">Replicarr v0.3.3 — Licence MIT</span>
       <span id="footer-attribution">Données de disponibilité streaming fournies par JustWatch via l'API TMDB.</span>
     </div>
   </footer>

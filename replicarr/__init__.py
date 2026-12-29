@@ -1,6 +1,6 @@
 """Replicarr : gestion libre et modulable des tags streaming Jellyfin & doublons Radarr/Sonarr."""
 
-__version__ = "0.3.2"
+__version__ = "0.3.3"
 APP_NAME = "Replicarr"
 
 JUSTWATCH_ATTRIBUTION = (
