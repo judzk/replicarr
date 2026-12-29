@@ -474,6 +474,13 @@ class SyncDuplicatesNotificationsCronTests(unittest.TestCase):
                 self.assertNotIn("manquante", err_body.get("error", ""))
                 self.assertIn("127.0.0.1:1", err_body.get("error", ""))
 
+                # Le dernier résultat de test est persisté dans GET /api/config
+                cfg_after = json.loads(
+                    urllib.request.urlopen(urllib.request.Request(base + "/api/config", headers={"Authorization": auth_hdr}), timeout=5).read().decode()
+                )
+                self.assertIsNotNone(cfg_after["sonarr"]["last_check"])
+                self.assertFalse(cfg_after["sonarr"]["last_check"]["ok"])
+
                 # Export CSV doublons
                 csv_req = urllib.request.Request(base + "/api/duplicates/export?format=csv", headers={"Authorization": auth_hdr})
                 csv_body = urllib.request.urlopen(csv_req, timeout=5).read().decode()

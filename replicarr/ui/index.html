@@ -207,6 +207,9 @@
       border-style: dashed; background: rgba(18, 23, 34, 0.55);
       display: flex; flex-direction: column; justify-content: center; gap: 4px; color: var(--muted);
     }
+    .card.configured { border-color: rgba(34, 197, 94, 0.32); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+    .card-head h3 { margin: 0; }
     .save-bar {
       margin-top: 18px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
     }
@@ -487,8 +490,11 @@
         <h2>1. Référentiel</h2>
         <span>Métadonnées &amp; disponibilités streaming (JustWatch via TMDB)</span>
       </div>
-      <div class="card">
-        <h3>TMDB <span class="tag amber">Obligatoire</span></h3>
+      <div class="card" id="card-svc-tmdb">
+        <div class="card-head">
+          <h3>TMDB <span class="tag amber">Obligatoire</span></h3>
+          <span class="pill" id="badge-svc-tmdb"><span class="dot"></span>Non configuré</span>
+        </div>
         <p class="sub">
           Clé gratuite sur <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);">themoviedb.org/settings/api</a>
           (<a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener noreferrer" style="color:var(--muted);">créer un compte</a> si besoin).
@@ -514,8 +520,11 @@
         <span>Médiathèque sur laquelle Replicarr applique les tags</span>
       </div>
       <div class="grid grid-2">
-        <div class="card">
-          <h3>Jellyfin <span class="tag">Tags</span></h3>
+        <div class="card" id="card-svc-jellyfin">
+          <div class="card-head">
+            <h3>Jellyfin <span class="tag">Tags</span></h3>
+            <span class="pill" id="badge-svc-jellyfin"><span class="dot"></span>Non configuré</span>
+          </div>
           <p class="sub" style="margin-bottom:10px;">Clé dans <em>Tableau de bord → Avancé → Clés API</em>.</p>
           <label class="field">URL Jellyfin <span class="hint" id="jf-url-lock"></span><input type="text" inputmode="url" id="cfg-jf-url" placeholder="https://jellyfin.example.com" /></label>
           <label class="field">Clé API Jellyfin <span class="hint" id="jf-key-hint"></span><input type="password" id="cfg-jf-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
@@ -537,8 +546,11 @@
         <span>Analyse des doublons et de l'espace disque potentiellement libérable</span>
       </div>
       <div class="grid grid-2">
-        <div class="card">
-          <h3>Radarr <span class="tag">Films</span></h3>
+        <div class="card" id="card-svc-radarr">
+          <div class="card-head">
+            <h3>Radarr <span class="tag">Films</span></h3>
+            <span class="pill" id="badge-svc-radarr"><span class="dot"></span>Non configuré</span>
+          </div>
           <p class="sub" style="margin-bottom:10px;">Clé dans <em>Paramètres → Général → Sécurité</em>.</p>
           <label class="field">URL Radarr <span class="hint" id="radarr-url-lock"></span><input type="text" inputmode="url" id="cfg-radarr-url" placeholder="http://Radarr:7878" /></label>
           <label class="field">Clé API Radarr <span class="hint" id="radarr-key-hint"></span><input type="password" id="cfg-radarr-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
@@ -548,8 +560,11 @@
           </div>
         </div>
 
-        <div class="card">
-          <h3>Sonarr <span class="tag">Séries</span></h3>
+        <div class="card" id="card-svc-sonarr">
+          <div class="card-head">
+            <h3>Sonarr <span class="tag">Séries</span></h3>
+            <span class="pill" id="badge-svc-sonarr"><span class="dot"></span>Non configuré</span>
+          </div>
           <p class="sub" style="margin-bottom:10px;">Clé dans <em>Paramètres → Général → Sécurité</em>.</p>
           <label class="field">URL Sonarr <span class="hint" id="sonarr-url-lock"></span><input type="text" inputmode="url" id="cfg-sonarr-url" placeholder="http://Sonarr:8989" /></label>
           <label class="field">Clé API Sonarr <span class="hint" id="sonarr-key-hint"></span><input type="password" id="cfg-sonarr-key" placeholder="Coller une nouvelle clé" autocomplete="off" /></label>
@@ -580,7 +595,7 @@
 
   <footer class="safe-area-bottom">
     <div class="footer-inner">
-      <span id="footer-version">Replicarr v0.3.3 — Licence MIT</span>
+      <span id="footer-version">Replicarr v0.3.4 — Licence MIT</span>
       <span id="footer-attribution">Données de disponibilité streaming fournies par JustWatch via l'API TMDB.</span>
     </div>
   </footer>
@@ -738,6 +753,27 @@
     }
     ["dup-search", "dup-source", "dup-platform"].forEach(id => document.getElementById(id).addEventListener("input", renderDuplicates));
 
+    function renderServiceState(svc, configured, lastCheck) {
+      const card = document.getElementById("card-svc-" + svc);
+      const badge = document.getElementById("badge-svc-" + svc);
+      const stEl = document.getElementById("test-status-" + svc);
+      if (card) card.classList.toggle("configured", !!configured);
+      if (badge) {
+        badge.className = "pill " + (configured ? "ok" : "warn");
+        badge.innerHTML = `<span class="dot"></span>${configured ? "Configuré" : "Non configuré"}`;
+      }
+      if (stEl && lastCheck) {
+        const dt = (lastCheck.checked_at || "").slice(0, 16).replace("T", " ");
+        if (lastCheck.ok) {
+          stEl.textContent = `✓ Connecté (${lastCheck.info || "OK"})${dt ? " · " + dt : ""}`;
+          stEl.style.color = "var(--green)";
+        } else if (lastCheck.error) {
+          stEl.textContent = `✗ ${lastCheck.error}${dt ? " · " + dt : ""}`;
+          stEl.style.color = "#fca5a5";
+        }
+      }
+    }
+
     async function loadConfig() {
       const c = await api("/api/config");
       state.config = c;
@@ -750,13 +786,23 @@
       document.getElementById("sonarr-url-lock").textContent = c.sonarr.locked_url ? "(fixé par variable env)" : "";
       document.getElementById("tmdb-key-hint").textContent = c.tmdb.has_api_key ? `(${c.tmdb.api_key_masked}${c.tmdb.locked_api_key ? " · env" : ""})` : "(non configurée)";
       document.getElementById("tmdb-tok-hint").textContent = c.tmdb.has_read_access_token ? `(${c.tmdb.read_access_token_masked}${c.tmdb.locked_read_access_token ? " · env" : ""})` : "(vide)";
+      document.getElementById("cfg-tmdb-key").placeholder = c.tmdb.has_api_key ? `Clé enregistrée (${c.tmdb.api_key_masked}) — vide = conserver` : "Coller une nouvelle clé";
+      document.getElementById("cfg-tmdb-tok").placeholder = c.tmdb.has_read_access_token ? `Jeton enregistré (${c.tmdb.read_access_token_masked}) — vide = conserver` : "Optionnel";
       document.getElementById("cfg-jf-url").value = c.jellyfin.url || "";
       document.getElementById("jf-key-hint").textContent = c.jellyfin.has_api_key ? `(${c.jellyfin.api_key_masked}${c.jellyfin.locked_api_key ? " · env" : ""})` : "(non configurée)";
+      document.getElementById("cfg-jf-key").placeholder = c.jellyfin.has_api_key ? `Clé enregistrée (${c.jellyfin.api_key_masked}) — vide = conserver` : "Coller une nouvelle clé";
       document.getElementById("cfg-jf-user").value = c.jellyfin.user_id || "";
       document.getElementById("cfg-radarr-url").value = c.radarr.url || "";
       document.getElementById("radarr-key-hint").textContent = c.radarr.has_api_key ? `(${c.radarr.api_key_masked}${c.radarr.locked_api_key ? " · env" : ""})` : "(non configurée)";
+      document.getElementById("cfg-radarr-key").placeholder = c.radarr.has_api_key ? `Clé enregistrée (${c.radarr.api_key_masked}) — vide = conserver` : "Coller une nouvelle clé";
       document.getElementById("cfg-sonarr-url").value = c.sonarr.url || "";
       document.getElementById("sonarr-key-hint").textContent = c.sonarr.has_api_key ? `(${c.sonarr.api_key_masked}${c.sonarr.locked_api_key ? " · env" : ""})` : "(non configurée)";
+      document.getElementById("cfg-sonarr-key").placeholder = c.sonarr.has_api_key ? `Clé enregistrée (${c.sonarr.api_key_masked}) — vide = conserver` : "Coller une nouvelle clé";
+
+      renderServiceState("tmdb", c.tmdb.has_api_key || c.tmdb.has_read_access_token, c.tmdb.last_check);
+      renderServiceState("jellyfin", c.jellyfin.url && c.jellyfin.has_api_key, c.jellyfin.last_check);
+      renderServiceState("radarr", c.radarr.url && c.radarr.has_api_key, c.radarr.last_check);
+      renderServiceState("sonarr", c.sonarr.url && c.sonarr.has_api_key, c.sonarr.last_check);
 
       const n = c.notifications;
       document.getElementById("notif-on-sync").checked = !!n.on_sync_complete;

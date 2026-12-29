@@ -593,7 +593,12 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
 
             if path == "/api/config":
                 settings = app.get_settings()
-                self._send_json(settings.to_public_dict())
+                pub = settings.to_public_dict()
+                checks_snap = app.store.get_snapshot("service_checks")
+                checks = checks_snap["payload"] if checks_snap and isinstance(checks_snap.get("payload"), dict) else {}
+                for svc in ("tmdb", "jellyfin", "radarr", "sonarr"):
+                    pub[svc]["last_check"] = checks.get(svc)
+                self._send_json(pub)
                 return
 
             if path == "/api/platforms":
@@ -776,6 +781,20 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
             if path == "/api/test/service":
                 service = str(body.get("service", "")).strip().lower()
                 settings = app.get_settings()
+
+                def _record_check(svc: str, ok: bool, info: str = "", error: str = "") -> None:
+                    if svc not in {"tmdb", "jellyfin", "radarr", "sonarr"}:
+                        return
+                    snap = app.store.get_snapshot("service_checks")
+                    data = dict(snap["payload"]) if snap and isinstance(snap.get("payload"), dict) else {}
+                    data[svc] = {
+                        "ok": ok,
+                        "info": info,
+                        "error": error,
+                        "checked_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    app.store.save_snapshot("service_checks", data)
+
                 try:
                     if service == "tmdb":
                         api_key = _merge_secret(settings.tmdb_api_key, body.get("api_key"))
@@ -790,6 +809,7 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                             rate_delay=0.0,
                             timeout=settings.http_timeout,
                         ).test_connection()
+                        _record_check("tmdb", True, info="OK")
                         self._send_json({"ok": True, "service": "tmdb", "detail": res})
                     elif service == "jellyfin":
                         jf_url = _normalize_service_url(body.get("url"), "Jellyfin") or settings.jellyfin_url
@@ -805,6 +825,8 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                         )
                         info = jf.get_system_info()
                         libs = jf.get_libraries()
+                        ver = f"v{info['Version']}" if info.get("Version") else "OK"
+                        _record_check("jellyfin", True, info=ver)
                         self._send_json(
                             {
                                 "ok": True,
@@ -822,6 +844,8 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                         if not r_url or not r_key:
                             raise ValueError("URL ou clé API Radarr manquante (saisissez-les puis réessayez).")
                         info = RadarrClient(r_url, r_key, timeout=settings.http_timeout).get_system_status()
+                        ver = f"v{info['version']}" if info.get("version") else "OK"
+                        _record_check("radarr", True, info=ver)
                         self._send_json({"ok": True, "service": "radarr", "detail": {"version": info.get("version")}})
                     elif service == "sonarr":
                         s_url = _normalize_service_url(body.get("url"), "Sonarr") or settings.sonarr_url
@@ -829,10 +853,13 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                         if not s_url or not s_key:
                             raise ValueError("URL ou clé API Sonarr manquante (saisissez-les puis réessayez).")
                         info = SonarrClient(s_url, s_key, timeout=settings.http_timeout).get_system_status()
+                        ver = f"v{info['version']}" if info.get("version") else "OK"
+                        _record_check("sonarr", True, info=ver)
                         self._send_json({"ok": True, "service": "sonarr", "detail": {"version": info.get("version")}})
                     else:
                         self._send_json({"error": f"Service inconnu : {service!r}"}, status=400)
                 except (ValueError, TmdbError, JellyfinError, ArrError) as exc:
+                    _record_check(service, False, error=str(exc))
                     self._send_json({"ok": False, "service": service, "error": str(exc)}, status=400)
                 return
 
