@@ -214,9 +214,18 @@ class ReplicarrApp:
     def get_settings(self) -> Any:
         return load_settings(env_path=self.env_path, config_path=self.config_path_override)
 
+    def get_platforms_path(self, settings: Any | None = None, *, for_write: bool = False) -> Path:
+        s = settings or self.get_settings()
+        if self.config_path_override is not None:
+            return self.config_path_override
+        persisted = s.data_dir / "platforms.json"
+        if for_write or persisted.is_file():
+            return persisted
+        return s.config_path
+
     def get_effective_platforms_config(self, settings: Any | None = None) -> Any:
         s = settings or self.get_settings()
-        base = load_platforms_config(s.config_path)
+        base = load_platforms_config(self.get_platforms_path(s))
         return apply_config_overrides(
             base,
             region=s.region_override or None,
@@ -848,7 +857,7 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
 
             if path == "/api/platforms":
                 settings = app.get_settings()
-                cfg = load_platforms_config(settings.config_path)
+                cfg = load_platforms_config(app.get_platforms_path(settings))
                 self._send_json(cfg.to_dict())
                 return
 
@@ -977,7 +986,7 @@ def _make_handler(app: ReplicarrApp, *, base_path_override: str | None = None) -
                 try:
                     settings = app.get_settings()
                     cfg = load_platforms_config_from_dict(body)
-                    save_platforms_config(settings.config_path, cfg)
+                    save_platforms_config(app.get_platforms_path(settings, for_write=True), cfg)
                     self._send_json({"ok": True, "platforms": cfg.to_dict()})
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, status=400)

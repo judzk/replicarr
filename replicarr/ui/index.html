@@ -433,15 +433,22 @@
       </div>
 
       <div class="card" style="margin-top:14px;">
-        <div class="row" style="justify-content:space-between;">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
           <h2>Plateformes configurées</h2>
-          <button class="btn sm" id="btn-add-platform">+ Ajouter</button>
+          <div class="row">
+            <button class="btn sm" type="button" id="btn-add-platform">+ Ajouter</button>
+            <button class="btn sm primary" type="button" id="btn-save-platforms-top">Enregistrer les plateformes</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Actif</th><th>Clé</th><th>Nom</th><th>Tag Jellyfin</th><th>ID TMDB</th><th>IDs extra</th><th></th></tr></thead>
             <tbody id="platforms-tbody"></tbody>
           </table>
+        </div>
+        <div class="save-bar" style="margin-top:12px;">
+          <button class="btn primary" type="button" id="btn-save-platforms-bottom">Enregistrer les plateformes</button>
+          <span class="hint" id="platforms-save-status"></span>
         </div>
       </div>
     </section>
@@ -638,7 +645,7 @@
 
   <footer class="safe-area-bottom">
     <div class="footer-inner">
-      <span id="footer-version">Replicarr v0.3.7 — Licence MIT</span>
+      <span id="footer-version">Replicarr v0.3.8 — Licence MIT</span>
       <span id="footer-attribution">Données de disponibilité streaming fournies par JustWatch via l'API TMDB.</span>
     </div>
   </footer>
@@ -1002,7 +1009,9 @@
       renderPlatformsTable();
     });
 
-    document.getElementById("btn-save-platforms").addEventListener("click", async () => {
+    async function savePlatforms() {
+      const stEl = document.getElementById("platforms-save-status");
+      if (stEl) stEl.textContent = "Enregistrement…";
       try {
         const csv = id => document.getElementById(id).value.split(",").map(s => s.trim()).filter(Boolean);
         const payload = Object.assign({}, state.platformsCfg, {
@@ -1015,10 +1024,17 @@
           exclude_libraries: csv("pl-exc-libs"),
         });
         await api("/api/platforms", { method: "PUT", body: payload });
+        if (stEl) { stEl.textContent = "✓ Plateformes enregistrées."; stEl.style.color = "var(--green)"; }
         toast("Plateformes enregistrées.");
         await loadPlatforms(); await loadStatus();
-      } catch (e) { toast(e.message, true); }
-    });
+      } catch (e) {
+        if (stEl) { stEl.textContent = "✗ " + e.message; stEl.style.color = "#fca5a5"; }
+        toast(e.message, true);
+      }
+    }
+    document.getElementById("btn-save-platforms").addEventListener("click", savePlatforms);
+    document.getElementById("btn-save-platforms-top").addEventListener("click", savePlatforms);
+    document.getElementById("btn-save-platforms-bottom").addEventListener("click", savePlatforms);
 
     document.getElementById("btn-verify-providers").addEventListener("click", async () => {
       try {
