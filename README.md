@@ -20,7 +20,7 @@ Outil **libre (MIT)**, **auto-hébergeable** et **sans dépendance externe** (Py
 
 ![Aperçu Replicarr — cartes par service et répartition des doublons](docs/screenshots/overview.png)
 
-![Doublons Radarr / Sonarr — espace disque potentiellement libérable](docs/screenshots/duplicates.jpg)
+![Doublons Radarr / Sonarr — espace disque potentiellement libérable](docs/screenshots/duplicates.png)
 
 ---
 

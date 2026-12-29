@@ -233,9 +233,7 @@
     .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
     .grid-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
     .grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-    .grid-overview-lower { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
     @media (max-width: 960px) {
-      .grid-overview-lower { grid-template-columns: 1fr; }
       .header-inner { padding: 0 16px; }
       main { padding: 20px 16px 40px; }
     }
@@ -391,6 +389,16 @@
     }
     input:focus, select:focus, textarea:focus { border-color: var(--accent-line); }
     input::placeholder { color: var(--muted); }
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover,
+    input:-webkit-autofill:focus,
+    textarea:-webkit-autofill,
+    select:-webkit-autofill {
+      -webkit-box-shadow: 0 0 0 1000px var(--bg-deep) inset;
+      -webkit-text-fill-color: var(--text);
+      caret-color: var(--text);
+      transition: background-color 9999s ease-in-out 0s;
+    }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .row > .grow { flex: 1 1 160px; }
 
@@ -524,10 +532,10 @@
     /* Chart moment — lead platform in accent, others in quiet neutral steps */
     .bar-row {
       display: grid;
-      grid-template-columns: 128px minmax(80px, 1fr) 176px;
+      grid-template-columns: 140px minmax(100px, 1fr) auto;
       align-items: center;
-      gap: 12px;
-      padding: 6px 0;
+      gap: 16px;
+      padding: 8px 0;
     }
     .bar-label { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bar-track {
@@ -551,11 +559,12 @@
       font-size: 12px;
       color: var(--text-2);
       white-space: nowrap;
+      min-width: 224px;
     }
 
-    @media (max-width: 560px) {
-      .bar-row { grid-template-columns: 104px 1fr; gap: 8px; }
-      .bar-val { grid-column: 1 / -1; text-align: left; margin-top: -4px; }
+    @media (max-width: 600px) {
+      .bar-row { grid-template-columns: 112px 1fr; gap: 8px; }
+      .bar-val { grid-column: 1 / -1; text-align: left; margin-top: -4px; min-width: 0; }
     }
 
     .log-box {
@@ -696,7 +705,7 @@
               <button class="btn sm secondary grow" type="button" id="btn-sync-dry">Simuler sync</button>
               <button class="btn sm primary grow" type="button" id="btn-sync-apply">Appliquer sync</button>
             </div>
-            <input type="number" id="quick-limit" placeholder="Limite (optionnel)" min="1" style="height:36px;" />
+            <input type="number" id="quick-limit" placeholder="Limite (optionnel)" min="1" autocomplete="off" style="height:36px;" />
           </div>
         </div>
 
@@ -729,36 +738,34 @@
         </div>
       </div>
 
-      <div class="card compact" style="margin-top:16px;">
-        <div id="job-banner" class="hint">Aucune tâche en cours</div>
+      <div class="card compact" id="job-banner-card" style="margin-top:16px; display:none;">
+        <div id="job-banner" class="hint"></div>
       </div>
 
-      <div class="grid grid-overview-lower" style="margin-top:16px;">
-        <div class="card">
-          <h2>Répartition par plateforme</h2>
-          <p class="sub">Espace disque potentiellement redondant avec vos abonnements</p>
-          <div id="platform-bars"><span class="hint">Lancez un scan Radarr ou Sonarr pour afficher la répartition</span></div>
-        </div>
+      <div class="card" style="margin-top:16px;">
+        <h2>Répartition par plateforme</h2>
+        <p class="sub">Espace disque potentiellement redondant avec vos abonnements</p>
+        <div id="platform-bars"><span class="hint">Lancez un scan Radarr ou Sonarr pour afficher la répartition</span></div>
+      </div>
 
-        <div class="card">
-          <h2>Historique des exécutions</h2>
-          <p class="sub">Dernières synchronisations et scans doublons</p>
-          <div class="table-wrap" style="margin-top:0;">
-            <table style="min-width:480px;">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Origine</th>
-                  <th>Mode</th>
-                  <th>Région</th>
-                  <th class="num">Scannés</th>
-                  <th class="num">Résultat</th>
-                  <th class="num">Erreurs</th>
-                </tr>
-              </thead>
-              <tbody id="runs-tbody"><tr><td colspan="7" class="hint">Aucune exécution enregistrée</td></tr></tbody>
-            </table>
-          </div>
+      <div class="card" style="margin-top:16px;">
+        <h2>Historique des exécutions</h2>
+        <p class="sub">Dernières synchronisations et scans doublons</p>
+        <div class="table-wrap" style="margin-top:0;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Origine</th>
+                <th>Mode</th>
+                <th>Région</th>
+                <th class="num">Scannés</th>
+                <th class="num">Résultat</th>
+                <th class="num">Erreurs</th>
+              </tr>
+            </thead>
+            <tbody id="runs-tbody"><tr><td colspan="7" class="hint">Aucune exécution enregistrée</td></tr></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -1069,7 +1076,7 @@
 
   <footer class="safe-area-bottom">
     <div class="footer-inner">
-      <span id="footer-version">Replicarr v0.3.9 — Licence MIT</span>
+      <span id="footer-version">Replicarr v0.3.10 — Licence MIT</span>
       <span id="footer-attribution">Données de disponibilité streaming fournies par JustWatch via l'API TMDB</span>
     </div>
   </footer>
@@ -1125,16 +1132,21 @@
       return d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
     }
 
+    function plural(n, singular, plur) {
+      const val = Number(n ?? 0);
+      return `${val} ${val > 1 ? (plur || singular + "s") : singular}`;
+    }
+
     function formatJobResult(res) {
       if (!res || typeof res !== "object") return "Terminé";
       if (res.kind === "duplicates" || res.duplicates_count !== undefined) {
         const src = Array.isArray(res.sources) && res.sources.length ? ` (${res.sources.join(", ")})` : "";
-        return `Scan doublons${src} : ${res.duplicates_count} titre(s) · ${res.movies_count ?? 0} film(s), ${res.series_count ?? 0} série(s) · ${res.total_size_human || "0 o"}`;
+        return `Scan doublons${src} : ${plural(res.duplicates_count, "titre")} · ${plural(res.movies_count ?? 0, "film")}, ${plural(res.series_count ?? 0, "série")} · ${res.total_size_human || "0 o"}`;
       }
       if (res.total_scanned !== undefined) {
         const mode = res.dry_run ? "Simulation" : "Appliqué";
         const chg = res.dry_run ? res.would_update : res.updated;
-        return `${mode} : ${res.total_scanned} scanné(s) · ${chg ?? 0} changement(s) · ${res.errors ?? 0} erreur(s)`;
+        return `${mode} : ${plural(res.total_scanned, "scanné")} · ${plural(chg ?? 0, "changement")} · ${plural(res.errors ?? 0, "erreur")}`;
       }
       return "Terminé";
     }
@@ -1146,8 +1158,8 @@
       }
       const jf = counts.jellyfin;
       if (jf && jf.ok) {
-        document.getElementById("cnt-jf-main").textContent = `${jf.movies} films · ${jf.series} séries`;
-        document.getElementById("cnt-jf-sub").textContent = `${jf.episodes ?? 0} épisode(s) au total`;
+        document.getElementById("cnt-jf-main").textContent = `${plural(jf.movies, "film")} · ${plural(jf.series, "série")}`;
+        document.getElementById("cnt-jf-sub").textContent = `${plural(jf.episodes ?? 0, "épisode")} au total`;
       } else if (jf && jf.error) {
         document.getElementById("cnt-jf-main").textContent = "Erreur";
         document.getElementById("cnt-jf-sub").textContent = jf.error;
@@ -1158,7 +1170,7 @@
 
       const rd = counts.radarr;
       if (rd && rd.ok) {
-        document.getElementById("cnt-radarr-main").textContent = `${rd.movies} film(s)`;
+        document.getElementById("cnt-radarr-main").textContent = plural(rd.movies, "film");
         document.getElementById("cnt-radarr-sub").textContent = `${rd.with_files} sur disque · ${rd.total_size_human}`;
       } else if (rd && rd.error) {
         document.getElementById("cnt-radarr-main").textContent = "Erreur";
@@ -1170,7 +1182,7 @@
 
       const sn = counts.sonarr;
       if (sn && sn.ok) {
-        document.getElementById("cnt-sonarr-main").textContent = `${sn.series} série(s)`;
+        document.getElementById("cnt-sonarr-main").textContent = plural(sn.series, "série");
         document.getElementById("cnt-sonarr-sub").textContent = `${sn.with_files} sur disque (${sn.episode_files ?? 0} ép.) · ${sn.total_size_human}`;
       } else if (sn && sn.error) {
         document.getElementById("cnt-sonarr-main").textContent = "Erreur";
@@ -1186,7 +1198,9 @@
       document.getElementById("footer-version").textContent = `${d.app} v${d.version} — Licence MIT`;
       document.getElementById("footer-attribution").textContent = d.attribution;
       document.getElementById("kpi-tags").textContent = d.stats.tracked_tags_total;
-      document.getElementById("kpi-items").textContent = `${d.stats.tracked_items_total} média(s) suivi(s)`;
+      document.getElementById("kpi-items").textContent = Number(d.stats.tracked_items_total) > 1
+        ? `${d.stats.tracked_items_total} médias suivis`
+        : `${d.stats.tracked_items_total} média suivi`;
       const schedEl = document.getElementById("kpi-sched");
       schedEl.textContent = d.schedule.enabled ? d.schedule.cron : "Désactivée";
       schedEl.style.color = d.schedule.enabled ? "var(--pos)" : "var(--text)";
@@ -1205,26 +1219,31 @@
       document.getElementById("scan-radarr-at").textContent = "Dernier scan : " + fmtDate(scans.radarr);
       document.getElementById("scan-sonarr-at").textContent = "Dernier scan : " + fmtDate(scans.sonarr);
 
+      const jbCard = document.getElementById("job-banner-card");
       const jb = document.getElementById("job-banner");
       if (d.job.running) {
+        jbCard.style.display = "";
         jb.innerHTML = `<span class="tag accent">En cours</span> Tâche ${esc(d.job.kind)} démarrée à ${esc((d.job.started_at || "").slice(11, 19))}`;
         clearTimeout(state.pollTimer);
         state.pollTimer = setTimeout(() => { loadStatus(); loadDuplicates(); }, 2000);
       } else if (d.job.last_error) {
+        jbCard.style.display = "";
         jb.innerHTML = `<span class="tag neg">Erreur</span> ${esc(d.job.last_error)}`;
       } else if (d.job.last_result) {
+        jbCard.style.display = "";
         jb.innerHTML = `<span class="tag pos">OK</span> ${esc(formatJobResult(d.job.last_result))}`;
       } else {
-        jb.textContent = "Aucune tâche en cours";
+        jbCard.style.display = "none";
+        jb.textContent = "";
       }
 
       if (d.duplicates_summary) {
         const ds = d.duplicates_summary;
         document.getElementById("kpi-dups").textContent = ds.duplicates_count;
         document.getElementById("kpi-size").textContent = ds.total_size_human;
-        document.getElementById("kpi-dups-date").textContent = `${ds.movies_count ?? 0} film(s) · ${ds.series_count ?? 0} série(s)`;
-        document.getElementById("dup-radarr-sub").textContent = `Doublons : ${ds.radarr_dups_count ?? 0} film(s) (${ds.radarr_dups_size_human || "0 o"})`;
-        document.getElementById("dup-sonarr-sub").textContent = `Doublons : ${ds.sonarr_dups_count ?? 0} série(s) (${ds.sonarr_dups_size_human || "0 o"})`;
+        document.getElementById("kpi-dups-date").textContent = `${plural(ds.movies_count ?? 0, "film")} · ${plural(ds.series_count ?? 0, "série")}`;
+        document.getElementById("dup-radarr-sub").textContent = `Doublons : ${plural(ds.radarr_dups_count ?? 0, "film")} (${ds.radarr_dups_size_human || "0 o"})`;
+        document.getElementById("dup-sonarr-sub").textContent = `Doublons : ${plural(ds.sonarr_dups_count ?? 0, "série")} (${ds.sonarr_dups_size_human || "0 o"})`;
         renderBars(ds.by_platform || {});
       }
 
@@ -1280,7 +1299,7 @@
       sel.innerHTML = '<option value="">Toutes plateformes</option>' + plats.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
       sel.value = cur;
       document.getElementById("dup-meta").textContent = d.updated_at
-        ? `${d.duplicates_count} doublon(s) · ${d.total_size_human} · Scannés : Radarr ${d.radarr_scanned || 0}, Sonarr ${d.sonarr_scanned || 0} (maj ${fmtDate(d.updated_at)})`
+        ? `${plural(d.duplicates_count, "doublon")} · ${d.total_size_human} · Scannés : Radarr ${d.radarr_scanned || 0}, Sonarr ${d.sonarr_scanned || 0} (maj ${fmtDate(d.updated_at)})`
         : "Aucun scan encore lancé";
       renderDuplicates();
     }

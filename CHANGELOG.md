@@ -2,6 +2,12 @@
 
 Toutes les modifications notables de **Replicarr** sont documentées ici.
 
+## v0.3.10 — 2026-12-29
+- Correctifs visuels sur **Aperçu** : **Répartition par plateforme** et **Historique des exécutions** repassés en pleine largeur (fin de la troncature `séri` et de la scrollbar horizontale).
+- Champ `Limite (optionnel)` : neutralisation du fond bleu d'autofill navigateur (`:-webkit-autofill` + `autocomplete="off"`).
+- Bandeau d'état de tâche masqué automatiquement au repos (affiché uniquement pendant une exécution, un résultat ou une erreur).
+- Pluralisation française naturelle dans toute l'interface (suppression des `(s)`).
+
 ## v0.3.9 — 2026-12-29
 - Refonte complète de l'interface web selon le skill **unslop** (palette graphite neutre, accent unique ambre `#e5a13d`, hiérarchie typographique en casse phrase, chiffres `tabular-nums` alignés à droite dans les tableaux, suppression des dégradés/flous/lueurs, grille 4px et rayons imbriqués, onglets soulignés, icônes SVG homogènes, anneau `:focus-visible`).
 
